@@ -285,6 +285,87 @@ def init_db() -> None:
                 )
                 """
             )
+            for col, ddl in (
+                ("reference_code", "TEXT"),
+                ("transfer_content", "TEXT"),
+                ("expires_at", "TEXT"),
+                ("provider", "TEXT"),
+                ("provider_txn_id", "TEXT"),
+                ("qr_url", "TEXT"),
+                ("paid_amount_vnd", "INTEGER"),
+            ):
+                _ensure_column(conn, "payment_orders", col, ddl)
+            _ensure_column(conn, "users", "google_sub", "TEXT")
+            _ensure_column(conn, "users", "email_verified", "INTEGER DEFAULT 0")
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS admin_audit_log (
+                    id TEXT PRIMARY KEY,
+                    actor_id TEXT NOT NULL,
+                    action TEXT NOT NULL,
+                    target_type TEXT,
+                    target_id TEXT,
+                    detail_json TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS password_resets (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    token_hash TEXT NOT NULL UNIQUE,
+                    expires_at TEXT NOT NULL,
+                    used_at TEXT,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS email_outbox (
+                    id TEXT PRIMARY KEY,
+                    to_email TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    body_text TEXT NOT NULL,
+                    kind TEXT NOT NULL,
+                    meta_json TEXT,
+                    status TEXT NOT NULL,
+                    attempts INTEGER NOT NULL DEFAULT 0,
+                    last_error TEXT,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    sent_at TEXT
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS support_tickets (
+                    id TEXT PRIMARY KEY,
+                    user_id TEXT NOT NULL,
+                    category TEXT NOT NULL,
+                    subject TEXT NOT NULL,
+                    status TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    updated_at TEXT NOT NULL,
+                    closed_at TEXT
+                )
+                """
+            )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS support_messages (
+                    id TEXT PRIMARY KEY,
+                    ticket_id TEXT NOT NULL,
+                    author_id TEXT NOT NULL,
+                    author_role TEXT NOT NULL,
+                    body TEXT NOT NULL,
+                    created_at TEXT NOT NULL
+                )
+                """
+            )
             conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_user ON jobs(user_id, created_at)")
             conn.execute("CREATE INDEX IF NOT EXISTS idx_jobs_status ON jobs(status, created_at)")
             conn.execute(
@@ -299,44 +380,98 @@ def init_db() -> None:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_orders_status ON payment_orders(status, created_at)"
             )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_orders_ref ON payment_orders(reference_code)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_audit_created ON admin_audit_log(created_at)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_support_user ON support_tickets(user_id, created_at)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_support_status ON support_tickets(status, created_at)"
+            )
             _seed_plans(conn)
-            note_row = conn.execute(
-                _sql("SELECT value FROM settings WHERE key = ?"),
-                ("billing_transfer_note",),
-            ).fetchone()
-            if not note_row:
-                if is_postgres():
-                    conn.execute(
-                        _sql(
-                            """
-                            INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?)
-                            ON CONFLICT (key) DO NOTHING
-                            """
-                        ),
-                        (
-                            "billing_transfer_note",
-                            (
-                                "Chuyển khoản đúng số tiền đơn hàng, nội dung: OMAI <mã đơn>. "
-                                "Admin sẽ duyệt trong vài giờ làm việc."
-                            ),
-                            _now(),
-                        ),
-                    )
-                else:
-                    conn.execute(
-                        _sql("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)"),
-                        (
-                            "billing_transfer_note",
-                            (
-                                "Chuyển khoản đúng số tiền đơn hàng, nội dung: OMAI <mã đơn>. "
-                                "Admin sẽ duyệt trong vài giờ làm việc."
-                            ),
-                            _now(),
-                        ),
-                    )
+            _seed_billing_settings(conn)
             conn.commit()
         finally:
             conn.close()
+
+
+def _seed_setting(conn, key: str, value: str, *, fill_if_empty: bool = False) -> None:
+    row = conn.execute(_sql("SELECT value FROM settings WHERE key = ?"), (key,)).fetchone()
+    data = _row(row)
+    now = _now()
+    if data:
+        if fill_if_empty and value and not str(data.get("value") or "").strip():
+            conn.execute(
+                _sql("UPDATE settings SET value = ?, updated_at = ? WHERE key = ?"),
+                (value, now, key),
+            )
+        return
+    if is_postgres():
+        conn.execute(
+            _sql(
+                "INSERT INTO settings (key, value, updated_at) VALUES (?, ?, ?) ON CONFLICT (key) DO NOTHING"
+            ),
+            (key, value, now),
+        )
+    else:
+        conn.execute(
+            _sql("INSERT OR IGNORE INTO settings (key, value, updated_at) VALUES (?, ?, ?)"),
+            (key, value, now),
+        )
+
+
+def _seed_billing_settings(conn) -> None:
+    from omaishort import config as cfg
+
+    _seed_setting(
+        conn,
+        "billing_transfer_note",
+        (
+            "Chuyển khoản MB Bank đúng số tiền đơn hàng. "
+            "Nội dung CK bắt buộc đúng mã tham chiếu OMAI… trên đơn. "
+            "Admin/hệ thống kích hoạt gói sau khi nhận tiền."
+        ),
+    )
+    _seed_setting(
+        conn,
+        "billing_bank_name",
+        getattr(cfg, "BILLING_BANK_NAME", "") or "MB Bank",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "billing_bank_account",
+        getattr(cfg, "BILLING_BANK_ACCOUNT", "") or "0398389726",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "billing_bank_holder",
+        getattr(cfg, "BILLING_BANK_HOLDER", "") or "BUI THI LE THAM",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "billing_bank_bin",
+        getattr(cfg, "BILLING_BANK_BIN", "") or "970422",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "support_email",
+        getattr(cfg, "SUPPORT_EMAIL", "") or "thambtl.23it@vku.udn.vn",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "support_zalo_url",
+        getattr(cfg, "SUPPORT_ZALO_URL", "") or "https://zalo.me/84398389726",
+        fill_if_empty=True,
+    )
 
 
 DEFAULT_PLANS: list[dict[str, Any]] = [
@@ -629,6 +764,9 @@ def create_user(
     password_hash: str,
     display_name: str | None,
     role: str,
+    *,
+    google_sub: str | None = None,
+    email_verified: bool = False,
 ) -> dict[str, Any]:
     now = _now()
     with _lock:
@@ -639,12 +777,23 @@ def create_user(
                     """
                     INSERT INTO users (
                         id, email, password_hash, display_name, role,
-                        failed_logins, locked_until, created_at, updated_at
+                        failed_logins, locked_until, created_at, updated_at,
+                        google_sub, email_verified
                     )
-                    VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?)
+                    VALUES (?, ?, ?, ?, ?, 0, NULL, ?, ?, ?, ?)
                     """
                 ),
-                (user_id, email, password_hash, display_name, role, now, now),
+                (
+                    user_id,
+                    email,
+                    password_hash,
+                    display_name,
+                    role,
+                    now,
+                    now,
+                    google_sub,
+                    1 if email_verified else 0,
+                ),
             )
             conn.commit()
         except Exception as exc:
@@ -901,6 +1050,8 @@ def public_user(row: dict[str, Any], billing: dict[str, Any] | None = None) -> d
         "email": row["email"],
         "display_name": row.get("display_name"),
         "role": row["role"],
+        "email_verified": bool(int(row.get("email_verified") or 0)),
+        "has_google": bool(row.get("google_sub")),
         "billing": billing,
     }
 
@@ -1517,8 +1668,16 @@ def create_payment_order(
     user_id: str,
     plan_code: str,
     amount_vnd: int,
+    *,
+    reference_code: str | None = None,
+    transfer_content: str | None = None,
+    expires_at: str | None = None,
+    provider: str | None = None,
+    qr_url: str | None = None,
 ) -> dict[str, Any]:
     now = _now()
+    ref = reference_code or f"OMAI{order_id.upper()}"
+    content = transfer_content or ref
     with _lock:
         conn = connect()
         try:
@@ -1526,11 +1685,25 @@ def create_payment_order(
                 _sql(
                     """
                     INSERT INTO payment_orders (
-                        id, user_id, plan_code, amount_vnd, status, created_at, updated_at, paid_at, admin_note
-                    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, NULL)
+                        id, user_id, plan_code, amount_vnd, status, created_at, updated_at,
+                        paid_at, admin_note, reference_code, transfer_content, expires_at,
+                        provider, provider_txn_id, qr_url, paid_amount_vnd
+                    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, NULL, ?, ?, ?, ?, NULL, ?, NULL)
                     """
                 ),
-                (order_id, user_id, plan_code, amount_vnd, now, now),
+                (
+                    order_id,
+                    user_id,
+                    plan_code,
+                    amount_vnd,
+                    now,
+                    now,
+                    ref,
+                    content,
+                    expires_at,
+                    provider,
+                    qr_url,
+                ),
             )
             conn.commit()
         finally:
@@ -1545,6 +1718,40 @@ def get_payment_order(order_id: str) -> dict[str, Any] | None:
         conn = connect()
         try:
             row = conn.execute(_sql("SELECT * FROM payment_orders WHERE id = ?"), (order_id,)).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def get_payment_order_by_reference(reference_code: str) -> dict[str, Any] | None:
+    ref = reference_code.strip().upper()
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM payment_orders WHERE UPPER(reference_code) = ? LIMIT 1"),
+                (ref,),
+            ).fetchone()
+            if row:
+                return _row(row)
+            # Fallback: reference embeds order id after OMAI
+            if ref.startswith("OMAI") and len(ref) > 4:
+                oid = ref[4:].lower()
+                row = conn.execute(_sql("SELECT * FROM payment_orders WHERE id = ?"), (oid,)).fetchone()
+                return _row(row)
+            return None
+        finally:
+            conn.close()
+
+
+def get_payment_order_by_provider_txn(provider_txn_id: str) -> dict[str, Any] | None:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM payment_orders WHERE provider_txn_id = ? LIMIT 1"),
+                (provider_txn_id,),
+            ).fetchone()
             return _row(row)
         finally:
             conn.close()
@@ -1569,29 +1776,97 @@ def pending_order_for_user(user_id: str) -> dict[str, Any] | None:
             conn.close()
 
 
-def list_payment_orders(status: str | None = None, limit: int = 50) -> list[dict[str, Any]]:
+def list_payment_orders(
+    status: str | None = None,
+    limit: int = 50,
+    *,
+    offset: int = 0,
+    plan_code: str | None = None,
+    user_id: str | None = None,
+    created_from: str | None = None,
+    created_to: str | None = None,
+) -> list[dict[str, Any]]:
     cap = min(200, max(1, limit))
+    off = max(0, offset)
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    if plan_code:
+        clauses.append("plan_code = ?")
+        params.append(plan_code)
+    if user_id:
+        clauses.append("user_id = ?")
+        params.append(user_id)
+    if created_from:
+        clauses.append("created_at >= ?")
+        params.append(created_from)
+    if created_to:
+        clauses.append("created_at <= ?")
+        params.append(created_to)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.extend([cap, off])
     with _lock:
         conn = connect()
         try:
-            if status:
-                rows = conn.execute(
-                    _sql(
-                        """
-                        SELECT * FROM payment_orders WHERE status = ?
-                        ORDER BY created_at DESC LIMIT ?
-                        """
-                    ),
-                    (status, cap),
-                ).fetchall()
-            else:
-                rows = conn.execute(
-                    _sql("SELECT * FROM payment_orders ORDER BY created_at DESC LIMIT ?"),
-                    (cap,),
-                ).fetchall()
+            rows = conn.execute(
+                _sql(
+                    f"""
+                    SELECT * FROM payment_orders
+                    {where}
+                    ORDER BY created_at DESC LIMIT ? OFFSET ?
+                    """
+                ),
+                tuple(params),
+            ).fetchall()
             return [item for item in (_row(row) for row in rows) if item]
         finally:
             conn.close()
+
+
+def count_payment_orders(
+    status: str | None = None,
+    *,
+    plan_code: str | None = None,
+    user_id: str | None = None,
+    created_from: str | None = None,
+    created_to: str | None = None,
+) -> int:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    if plan_code:
+        clauses.append("plan_code = ?")
+        params.append(plan_code)
+    if user_id:
+        clauses.append("user_id = ?")
+        params.append(user_id)
+    if created_from:
+        clauses.append("created_at >= ?")
+        params.append(created_from)
+    if created_to:
+        clauses.append("created_at <= ?")
+        params.append(created_to)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    with _lock:
+        conn = connect()
+        try:
+            row = _row(
+                conn.execute(
+                    _sql(f"SELECT COUNT(*) AS n FROM payment_orders {where}"),
+                    tuple(params),
+                ).fetchone()
+            ) or {}
+            return int(row.get("n") or 0)
+        finally:
+            conn.close()
+
+
+def list_user_payment_orders(user_id: str, limit: int = 20) -> list[dict[str, Any]]:
+    return list_payment_orders(user_id=user_id, limit=limit)
 
 
 def update_payment_order(order_id: str, **fields: Any) -> dict[str, Any] | None:
@@ -1610,9 +1885,121 @@ def update_payment_order(order_id: str, **fields: Any) -> dict[str, Any] | None:
     return get_payment_order(order_id)
 
 
-def billing_overview_stats() -> dict[str, Any]:
+def mark_order_paid_atomic(
+    order_id: str,
+    *,
+    paid_at: str,
+    admin_note: str | None = None,
+    provider: str | None = None,
+    provider_txn_id: str | None = None,
+    paid_amount_vnd: int | None = None,
+) -> dict[str, Any] | None:
+    """Flip pending → paid only once. Returns updated row or None if not pending."""
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            if provider_txn_id:
+                dup = conn.execute(
+                    _sql(
+                        "SELECT id FROM payment_orders WHERE provider_txn_id = ? AND id != ? LIMIT 1"
+                    ),
+                    (provider_txn_id, order_id),
+                ).fetchone()
+                if dup:
+                    raise ValueError("provider_txn_id already used")
+            row = _row(
+                conn.execute(
+                    _sql("SELECT * FROM payment_orders WHERE id = ?"),
+                    (order_id,),
+                ).fetchone()
+            )
+            if not row:
+                return None
+            if row.get("status") != "pending":
+                return None
+            conn.execute(
+                _sql(
+                    """
+                    UPDATE payment_orders SET
+                        status = 'paid',
+                        paid_at = ?,
+                        updated_at = ?,
+                        admin_note = COALESCE(?, admin_note),
+                        provider = COALESCE(?, provider),
+                        provider_txn_id = COALESCE(?, provider_txn_id),
+                        paid_amount_vnd = COALESCE(?, paid_amount_vnd)
+                    WHERE id = ? AND status = 'pending'
+                    """
+                ),
+                (
+                    paid_at,
+                    now,
+                    admin_note,
+                    provider,
+                    provider_txn_id,
+                    paid_amount_vnd,
+                    order_id,
+                ),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    return get_payment_order(order_id)
+
+
+def create_plan(
+    code: str,
+    name: str,
+    credits: int,
+    period_days: int,
+    price_vnd: int,
+    *,
+    active: bool = True,
+    features_json: str | None = None,
+) -> dict[str, Any]:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO plans (
+                        code, name, credits, period_days, price_vnd, active, features_json, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    """
+                ),
+                (
+                    code,
+                    name,
+                    credits,
+                    period_days,
+                    price_vnd,
+                    1 if active else 0,
+                    features_json,
+                    now,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    plan = get_plan(code)
+    assert plan
+    return plan
+
+
+def billing_overview_stats(
+    *,
+    created_from: str | None = None,
+    created_to: str | None = None,
+) -> dict[str, Any]:
     now = _now()
     day = now[:10]
+    month = now[:7]
     with _lock:
         conn = connect()
         try:
@@ -1667,6 +2054,80 @@ def billing_overview_stats() -> dict[str, Any]:
                 )
                 or {}
             )
+            paid_all = (
+                _row(
+                    conn.execute(
+                        _sql(
+                            """
+                            SELECT COALESCE(SUM(amount_vnd), 0) AS s, COUNT(*) AS n
+                            FROM payment_orders WHERE status = 'paid'
+                            """
+                        )
+                    ).fetchone()
+                )
+                or {}
+            )
+            paid_today = (
+                _row(
+                    conn.execute(
+                        _sql(
+                            """
+                            SELECT COALESCE(SUM(amount_vnd), 0) AS s, COUNT(*) AS n
+                            FROM payment_orders
+                            WHERE status = 'paid' AND paid_at >= ?
+                            """
+                        ),
+                        (day,),
+                    ).fetchone()
+                )
+                or {}
+            )
+            paid_month = (
+                _row(
+                    conn.execute(
+                        _sql(
+                            """
+                            SELECT COALESCE(SUM(amount_vnd), 0) AS s, COUNT(*) AS n
+                            FROM payment_orders
+                            WHERE status = 'paid' AND paid_at >= ?
+                            """
+                        ),
+                        (month,),
+                    ).fetchone()
+                )
+                or {}
+            )
+            range_params: list[Any] = []
+            range_where = "status = 'paid'"
+            if created_from:
+                range_where += " AND paid_at >= ?"
+                range_params.append(created_from)
+            if created_to:
+                range_where += " AND paid_at <= ?"
+                range_params.append(created_to)
+            paid_range = (
+                _row(
+                    conn.execute(
+                        _sql(
+                            f"""
+                            SELECT COALESCE(SUM(amount_vnd), 0) AS s, COUNT(*) AS n
+                            FROM payment_orders WHERE {range_where}
+                            """
+                        ),
+                        tuple(range_params),
+                    ).fetchone()
+                )
+                or {}
+            )
+            top_plans = conn.execute(
+                _sql(
+                    """
+                    SELECT plan_code, COUNT(*) AS n, COALESCE(SUM(amount_vnd), 0) AS revenue
+                    FROM payment_orders WHERE status = 'paid'
+                    GROUP BY plan_code ORDER BY revenue DESC LIMIT 10
+                    """
+                )
+            ).fetchall()
         finally:
             conn.close()
     return {
@@ -1674,4 +2135,394 @@ def billing_overview_stats() -> dict[str, Any]:
         "subscriptions_active": int(active_row.get("n") or 0),
         "orders_pending": int(pending_row.get("n") or 0),
         "credits_used_today": int(used_row.get("n") or 0),
+        "paid_revenue_vnd": int(paid_all.get("s") or 0),
+        "paid_orders": int(paid_all.get("n") or 0),
+        "revenue_today_vnd": int(paid_today.get("s") or 0),
+        "orders_paid_today": int(paid_today.get("n") or 0),
+        "revenue_month_vnd": int(paid_month.get("s") or 0),
+        "orders_paid_month": int(paid_month.get("n") or 0),
+        "revenue_range_vnd": int(paid_range.get("s") or 0),
+        "orders_paid_range": int(paid_range.get("n") or 0),
+        "top_plans": [
+            {
+                "plan_code": (_row(r) or {}).get("plan_code"),
+                "orders": int((_row(r) or {}).get("n") or 0),
+                "revenue_vnd": int((_row(r) or {}).get("revenue") or 0),
+            }
+            for r in top_plans
+        ],
     }
+
+
+def add_admin_audit(
+    audit_id: str,
+    actor_id: str,
+    action: str,
+    *,
+    target_type: str | None = None,
+    target_id: str | None = None,
+    detail: dict[str, Any] | None = None,
+) -> None:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO admin_audit_log (
+                        id, actor_id, action, target_type, target_id, detail_json, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
+                    """
+                ),
+                (
+                    audit_id,
+                    actor_id,
+                    action,
+                    target_type,
+                    target_id,
+                    json.dumps(detail) if detail is not None else None,
+                    now,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def list_admin_audit(limit: int = 50, offset: int = 0) -> list[dict[str, Any]]:
+    cap = min(200, max(1, limit))
+    off = max(0, offset)
+    with _lock:
+        conn = connect()
+        try:
+            rows = conn.execute(
+                _sql(
+                    """
+                    SELECT * FROM admin_audit_log
+                    ORDER BY created_at DESC LIMIT ? OFFSET ?
+                    """
+                ),
+                (cap, off),
+            ).fetchall()
+            return [item for item in (_row(row) for row in rows) if item]
+        finally:
+            conn.close()
+
+
+def enqueue_email(
+    to_email: str,
+    subject: str,
+    body_text: str,
+    *,
+    kind: str,
+    meta: dict[str, Any] | None = None,
+) -> str:
+    import secrets
+
+    eid = secrets.token_hex(8)
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO email_outbox (
+                        id, to_email, subject, body_text, kind, meta_json, status,
+                        attempts, last_error, created_at, updated_at, sent_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, 'pending', 0, NULL, ?, ?, NULL)
+                    """
+                ),
+                (
+                    eid,
+                    to_email,
+                    subject,
+                    body_text,
+                    kind,
+                    json.dumps(meta) if meta else None,
+                    now,
+                    now,
+                ),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+    return eid
+
+
+def list_pending_emails(limit: int = 20) -> list[dict[str, Any]]:
+    with _lock:
+        conn = connect()
+        try:
+            rows = conn.execute(
+                _sql(
+                    """
+                    SELECT * FROM email_outbox
+                    WHERE status IN ('pending', 'failed') AND attempts < 5
+                    ORDER BY created_at ASC LIMIT ?
+                    """
+                ),
+                (min(100, max(1, limit)),),
+            ).fetchall()
+            return [item for item in (_row(row) for row in rows) if item]
+        finally:
+            conn.close()
+
+
+def mark_email_sent(email_id: str) -> None:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    UPDATE email_outbox SET status = 'sent', sent_at = ?, updated_at = ?,
+                    attempts = attempts + 1 WHERE id = ?
+                    """
+                ),
+                (now, now, email_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def mark_email_failed(email_id: str, error: str) -> None:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    UPDATE email_outbox SET status = 'failed', last_error = ?, updated_at = ?,
+                    attempts = attempts + 1 WHERE id = ?
+                    """
+                ),
+                (error, now, email_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def create_password_reset(reset_id: str, user_id: str, token_hash: str, expires_at: str) -> None:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO password_resets (id, user_id, token_hash, expires_at, used_at, created_at)
+                    VALUES (?, ?, ?, ?, NULL, ?)
+                    """
+                ),
+                (reset_id, user_id, token_hash, expires_at, now),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def get_password_reset_by_hash(token_hash: str) -> dict[str, Any] | None:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM password_resets WHERE token_hash = ? LIMIT 1"),
+                (token_hash,),
+            ).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def mark_password_reset_used(reset_id: str) -> None:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql("UPDATE password_resets SET used_at = ? WHERE id = ?"),
+                (now, reset_id),
+            )
+            conn.commit()
+        finally:
+            conn.close()
+
+
+def get_user_by_google_sub(google_sub: str) -> dict[str, Any] | None:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM users WHERE google_sub = ? LIMIT 1"),
+                (google_sub,),
+            ).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def create_support_ticket(
+    ticket_id: str,
+    user_id: str,
+    category: str,
+    subject: str,
+    first_message: str,
+    message_id: str,
+    author_role: str,
+) -> dict[str, Any]:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO support_tickets (
+                        id, user_id, category, subject, status, created_at, updated_at, closed_at
+                    ) VALUES (?, ?, ?, ?, 'open', ?, ?, NULL)
+                    """
+                ),
+                (ticket_id, user_id, category, subject, now, now),
+            )
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO support_messages (
+                        id, ticket_id, author_id, author_role, body, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """
+                ),
+                (message_id, ticket_id, user_id, author_role, first_message, now),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    ticket = get_support_ticket(ticket_id)
+    assert ticket
+    return ticket
+
+
+def get_support_ticket(ticket_id: str) -> dict[str, Any] | None:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM support_tickets WHERE id = ?"),
+                (ticket_id,),
+            ).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def list_support_tickets(
+    *,
+    user_id: str | None = None,
+    status: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[dict[str, Any]]:
+    clauses: list[str] = []
+    params: list[Any] = []
+    if user_id:
+        clauses.append("user_id = ?")
+        params.append(user_id)
+    if status:
+        clauses.append("status = ?")
+        params.append(status)
+    where = f"WHERE {' AND '.join(clauses)}" if clauses else ""
+    params.extend([min(200, max(1, limit)), max(0, offset)])
+    with _lock:
+        conn = connect()
+        try:
+            rows = conn.execute(
+                _sql(
+                    f"""
+                    SELECT * FROM support_tickets
+                    {where}
+                    ORDER BY updated_at DESC LIMIT ? OFFSET ?
+                    """
+                ),
+                tuple(params),
+            ).fetchall()
+            return [item for item in (_row(row) for row in rows) if item]
+        finally:
+            conn.close()
+
+
+def list_support_messages(ticket_id: str) -> list[dict[str, Any]]:
+    with _lock:
+        conn = connect()
+        try:
+            rows = conn.execute(
+                _sql(
+                    """
+                    SELECT * FROM support_messages WHERE ticket_id = ?
+                    ORDER BY created_at ASC
+                    """
+                ),
+                (ticket_id,),
+            ).fetchall()
+            return [item for item in (_row(row) for row in rows) if item]
+        finally:
+            conn.close()
+
+
+def add_support_message(
+    message_id: str,
+    ticket_id: str,
+    author_id: str,
+    author_role: str,
+    body: str,
+) -> dict[str, Any]:
+    now = _now()
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(
+                _sql(
+                    """
+                    INSERT INTO support_messages (
+                        id, ticket_id, author_id, author_role, body, created_at
+                    ) VALUES (?, ?, ?, ?, ?, ?)
+                    """
+                ),
+                (message_id, ticket_id, author_id, author_role, body, now),
+            )
+            conn.execute(
+                _sql("UPDATE support_tickets SET updated_at = ? WHERE id = ?"),
+                (now, ticket_id),
+            )
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()
+    msgs = list_support_messages(ticket_id)
+    return msgs[-1]
+
+
+def update_support_ticket(ticket_id: str, **fields: Any) -> dict[str, Any] | None:
+    if not fields:
+        return get_support_ticket(ticket_id)
+    fields["updated_at"] = _now()
+    assignments = ", ".join(f"{k} = ?" for k in fields)
+    values = list(fields.values()) + [ticket_id]
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(_sql(f"UPDATE support_tickets SET {assignments} WHERE id = ?"), values)
+            conn.commit()
+        finally:
+            conn.close()
+    return get_support_ticket(ticket_id)

@@ -100,7 +100,7 @@ Per email (not IP): after **8** failed logins, reject for **15 minutes** with **
 
 - `AUTH_SIGNUP` default **1**. When `0`, `POST /auth/register` returns 403 after the first operator exists.
 - First user → `role=operator`. Later users → `role=creator`.
-- No email verification in v1 (local-first). No password-reset mailer.
+- Email verification / password-reset mailer are optional when `EMAIL_ENABLED=1` and SMTP is set. Google OIDC for Studio users is optional (`GOOGLE_CLIENT_*`); do not confuse with ChatGPT/Grok provider hubs.
 
 ### 3.8 Public vs protected
 

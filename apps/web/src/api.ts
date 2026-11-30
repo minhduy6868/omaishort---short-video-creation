@@ -38,6 +38,15 @@ export type BillingPlan = {
   features?: { kinds?: string[] } | null;
 };
 
+export type BankInfo = {
+  bank_name?: string | null;
+  bank_account?: string | null;
+  bank_holder?: string | null;
+  bank_bin?: string | null;
+  transfer_note?: string;
+  sepay_enabled?: boolean;
+};
+
 export type PaymentOrder = {
   id: string;
   user_id: string;
@@ -49,6 +58,12 @@ export type PaymentOrder = {
   paid_at?: string | null;
   admin_note?: string | null;
   user_email?: string | null;
+  reference_code?: string | null;
+  transfer_content?: string | null;
+  expires_at?: string | null;
+  provider?: string | null;
+  qr_url?: string | null;
+  paid_amount_vnd?: number | null;
 };
 
 export type CreditLedgerRow = {
@@ -477,7 +492,9 @@ export type BillingMe = {
   billing: BillingSnapshot | null;
   ledger: CreditLedgerRow[];
   pending_order: PaymentOrder | null;
+  orders?: PaymentOrder[];
   transfer_note: string;
+  bank?: BankInfo;
 };
 
 export type AdminBillingOverview = {
@@ -486,7 +503,14 @@ export type AdminBillingOverview = {
     subscriptions_active: number;
     orders_pending: number;
     credits_used_today: number;
+    paid_revenue_vnd?: number;
+    paid_orders?: number;
+    revenue_today_vnd?: number;
+    revenue_month_vnd?: number;
+    revenue_range_vnd?: number;
+    top_plans?: { plan_code: string; orders: number; revenue_vnd: number }[];
   };
+  bank?: BankInfo;
   plans: BillingPlan[];
   transfer_note: string;
 };
@@ -596,10 +620,10 @@ export async function saveAdminSettings(body: {
   return (await res.json()) as AdminSettings;
 }
 
-export async function listBillingPlans(): Promise<{ plans: BillingPlan[]; transfer_note: string }> {
+export async function listBillingPlans(): Promise<{ plans: BillingPlan[]; transfer_note: string; bank?: BankInfo }> {
   const res = await request("/billing/plans");
   if (!res.ok) throw await parseError(res, "Không tải được bảng giá");
-  return (await res.json()) as { plans: BillingPlan[]; transfer_note: string };
+  return (await res.json()) as { plans: BillingPlan[]; transfer_note: string; bank?: BankInfo };
 }
 
 export async function readBillingMe(): Promise<BillingMe> {
@@ -608,14 +632,22 @@ export async function readBillingMe(): Promise<BillingMe> {
   return (await res.json()) as BillingMe;
 }
 
-export async function checkoutPlan(planCode: string): Promise<{ order: PaymentOrder; transfer_note: string }> {
+export async function checkoutPlan(
+  planCode: string,
+): Promise<{ order: PaymentOrder; transfer_note: string; bank?: BankInfo }> {
   const res = await request("/billing/checkout", {
     method: "POST",
     headers: headers(undefined, true),
     body: JSON.stringify({ plan_code: planCode }),
   });
   if (!res.ok) throw await parseError(res, "Không tạo được đơn đăng ký gói");
-  return (await res.json()) as { order: PaymentOrder; transfer_note: string };
+  return (await res.json()) as { order: PaymentOrder; transfer_note: string; bank?: BankInfo };
+}
+
+export async function cancelBillingOrder(orderId: string): Promise<{ order: PaymentOrder }> {
+  const res = await request(`/billing/orders/${encodeURIComponent(orderId)}/cancel`, { method: "POST" });
+  if (!res.ok) throw await parseError(res, "Không hủy được đơn");
+  return (await res.json()) as { order: PaymentOrder };
 }
 
 export async function readAdminBillingOverview(): Promise<AdminBillingOverview> {
@@ -624,17 +656,27 @@ export async function readAdminBillingOverview(): Promise<AdminBillingOverview> 
   return (await res.json()) as AdminBillingOverview;
 }
 
-export async function listAdminBillingOrders(statusFilter?: string): Promise<PaymentOrder[]> {
-  const q = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
-  const res = await request(`/admin/billing/orders${q}`);
+export async function listAdminBillingOrders(params?: {
+  status?: string;
+  plan_code?: string;
+  limit?: number;
+  offset?: number;
+}): Promise<{ orders: PaymentOrder[]; total: number }> {
+  const q = new URLSearchParams();
+  if (params?.status) q.set("status", params.status);
+  if (params?.plan_code) q.set("plan_code", params.plan_code);
+  if (params?.limit) q.set("limit", String(params.limit));
+  if (params?.offset) q.set("offset", String(params.offset));
+  const suffix = q.toString() ? `?${q}` : "";
+  const res = await request(`/admin/billing/orders${suffix}`);
   if (!res.ok) throw await parseError(res, "Không tải được đơn thanh toán");
-  const data = (await res.json()) as { orders?: PaymentOrder[] };
-  return Array.isArray(data.orders) ? data.orders : [];
+  const data = (await res.json()) as { orders?: PaymentOrder[]; total?: number };
+  return { orders: Array.isArray(data.orders) ? data.orders : [], total: data.total ?? 0 };
 }
 
 export async function patchAdminBillingOrder(
   orderId: string,
-  body: { status: "paid" | "rejected"; admin_note?: string },
+  body: { status: "paid" | "rejected" | "canceled" | "expired"; admin_note?: string },
 ): Promise<{ order: PaymentOrder; billing: BillingSnapshot | null }> {
   const res = await request(`/admin/billing/orders/${encodeURIComponent(orderId)}`, {
     method: "PATCH",
@@ -670,6 +712,167 @@ export async function patchAdminBillingPlan(
   if (!res.ok) throw await parseError(res, "Không sửa được gói");
   const data = (await res.json()) as { plan: BillingPlan };
   return data.plan;
+}
+
+export async function createAdminBillingPlan(body: {
+  code: string;
+  name: string;
+  credits: number;
+  period_days: number;
+  price_vnd: number;
+  active?: boolean;
+}): Promise<BillingPlan> {
+  const res = await request("/admin/billing/plans", {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await parseError(res, "Không tạo được gói");
+  const data = (await res.json()) as { plan: BillingPlan };
+  return data.plan;
+}
+
+export async function saveAdminBillingSettings(body: {
+  transfer_note?: string;
+  bank_name?: string;
+  bank_account?: string;
+  bank_holder?: string;
+  bank_bin?: string;
+}): Promise<{ bank: BankInfo; transfer_note: string }> {
+  const res = await request("/admin/billing/settings", {
+    method: "PUT",
+    headers: headers(undefined, true),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await parseError(res, "Không lưu được thông tin chuyển khoản");
+  return (await res.json()) as { bank: BankInfo; transfer_note: string };
+}
+
+export async function forgotPassword(email: string): Promise<void> {
+  const res = await request("/auth/forgot-password", {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ email }),
+  });
+  if (!res.ok) throw await parseError(res, "Không gửi được yêu cầu đặt lại mật khẩu");
+}
+
+export async function resetPassword(token: string, password: string): Promise<AuthUser> {
+  const res = await request("/auth/reset-password", {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ token, password }),
+  });
+  if (!res.ok) throw await parseError(res, "Không đặt lại được mật khẩu");
+  const data = (await res.json()) as AuthPayload;
+  setAccessToken(data.access_token);
+  return data.user;
+}
+
+export async function googleAuthStatus(): Promise<{ enabled: boolean }> {
+  const res = await request("/auth/google/status");
+  if (!res.ok) return { enabled: false };
+  return (await res.json()) as { enabled: boolean };
+}
+
+export async function startGoogleLogin(): Promise<{ authorize_url: string }> {
+  const res = await request("/auth/google/start");
+  if (!res.ok) throw await parseError(res, "Google login chưa cấu hình");
+  return (await res.json()) as { authorize_url: string };
+}
+
+export async function linkGoogleAccount(): Promise<{ linked: boolean; user?: AuthUser }> {
+  const res = await request("/auth/google/link-account", {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ confirm: true }),
+  });
+  if (!res.ok) throw await parseError(res, "Không liên kết được Google");
+  return (await res.json()) as { linked: boolean; user?: AuthUser };
+}
+
+export type SupportTicket = {
+  id: string;
+  user_id: string;
+  category: string;
+  subject: string;
+  status: string;
+  created_at: string;
+  updated_at: string;
+  closed_at?: string | null;
+  user_email?: string | null;
+};
+
+export type SupportMessage = {
+  id: string;
+  ticket_id: string;
+  author_id: string;
+  author_role: string;
+  body: string;
+  created_at: string;
+};
+
+export async function readSupportContact(): Promise<{ support_email?: string | null; support_zalo_url?: string | null }> {
+  const res = await request("/support/contact");
+  if (!res.ok) throw await parseError(res, "Không đọc được thông tin hỗ trợ");
+  return (await res.json()) as { support_email?: string | null; support_zalo_url?: string | null };
+}
+
+export async function createSupportTicket(body: {
+  category: string;
+  subject: string;
+  body: string;
+}): Promise<{ ticket: SupportTicket; messages: SupportMessage[] }> {
+  const res = await request("/support/tickets", {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await parseError(res, "Không tạo được ticket");
+  return (await res.json()) as { ticket: SupportTicket; messages: SupportMessage[] };
+}
+
+export async function listSupportTickets(): Promise<SupportTicket[]> {
+  const res = await request("/support/tickets");
+  if (!res.ok) throw await parseError(res, "Không tải được ticket");
+  const data = (await res.json()) as { tickets?: SupportTicket[] };
+  return Array.isArray(data.tickets) ? data.tickets : [];
+}
+
+export async function readSupportTicket(
+  id: string,
+): Promise<{ ticket: SupportTicket; messages: SupportMessage[] }> {
+  const res = await request(`/support/tickets/${encodeURIComponent(id)}`);
+  if (!res.ok) throw await parseError(res, "Không đọc được ticket");
+  return (await res.json()) as { ticket: SupportTicket; messages: SupportMessage[] };
+}
+
+export async function replySupportTicket(id: string, body: string): Promise<void> {
+  const res = await request(`/support/tickets/${encodeURIComponent(id)}/messages`, {
+    method: "POST",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ body }),
+  });
+  if (!res.ok) throw await parseError(res, "Không gửi được phản hồi");
+}
+
+export async function listAdminSupportTickets(statusFilter?: string): Promise<SupportTicket[]> {
+  const q = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : "";
+  const res = await request(`/admin/support/tickets${q}`);
+  if (!res.ok) throw await parseError(res, "Không tải được ticket admin");
+  const data = (await res.json()) as { tickets?: SupportTicket[] };
+  return Array.isArray(data.tickets) ? data.tickets : [];
+}
+
+export async function patchAdminSupportTicket(id: string, statusValue: string): Promise<SupportTicket> {
+  const res = await request(`/admin/support/tickets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ status: statusValue }),
+  });
+  if (!res.ok) throw await parseError(res, "Không cập nhật ticket");
+  const data = (await res.json()) as { ticket: SupportTicket };
+  return data.ticket;
 }
 
 export type DraftScriptResponse = {

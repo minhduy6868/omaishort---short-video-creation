@@ -13,7 +13,18 @@ type SessionValue = {
 const SessionContext = createContext<SessionValue | null>(null);
 
 const RETRY_MS = 2000;
-const STUDIO_PREFIXES = ["/login", "/register", "/work", "/drama", "/news", "/knowledge", "/account", "/admin", "/watch"];
+const STUDIO_PREFIXES = [
+  "/login",
+  "/register",
+  "/work",
+  "/drama",
+  "/news",
+  "/knowledge",
+  "/account",
+  "/support",
+  "/admin",
+  "/watch",
+];
 
 function isStudioPath(pathname: string): boolean {
   return STUDIO_PREFIXES.some((prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`));

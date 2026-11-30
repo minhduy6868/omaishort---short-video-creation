@@ -14,23 +14,25 @@ import os
 import re
 import secrets
 import time
+import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
 from fastapi import Cookie, Depends, Header, HTTPException, Response, status
 from pydantic import BaseModel, Field
 
-from omaishort import db
+from omaishort import config, db
 from omaishort.config import (
     AUTH_ACCESS_TTL_SEC,
     AUTH_COOKIE_SECURE,
     AUTH_REFRESH_TTL_SEC,
     AUTH_SECRET,
 )
-from omaishort import config
 
 ACCESS_COOKIE = "omaishort_at"
 REFRESH_COOKIE = "omaishort_rt"
+# Password hash that verify_password always rejects (Google-only accounts).
+OAUTH_PASSWORD_PLACEHOLDER = "oauth$google$disabled"
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
 _DUMMY_HASH = ""
 _unknown_fails: dict[str, tuple[int, float]] = {}
@@ -49,6 +51,15 @@ class LoginBody(BaseModel):
 
 class RefreshBody(BaseModel):
     refresh_token: str | None = None
+
+
+class ForgotPasswordBody(BaseModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class ResetPasswordBody(BaseModel):
+    token: str = Field(min_length=20, max_length=200)
+    password: str = Field(min_length=8, max_length=128)
 
 
 def _b64url(data: bytes) -> str:
@@ -86,6 +97,8 @@ def hash_password(password: str) -> str:
 
 
 def verify_password(password: str, stored: str) -> bool:
+    if not stored or stored == OAUTH_PASSWORD_PLACEHOLDER or stored.startswith("oauth$"):
+        return False
     try:
         algo, salt_hex, dk_hex = stored.split("$", 2)
     except ValueError:
@@ -96,6 +109,46 @@ def verify_password(password: str, stored: str) -> bool:
     expected = bytes.fromhex(dk_hex)
     got = hashlib.scrypt(password.encode("utf-8"), salt=salt, n=2**14, r=8, p=1, dklen=len(expected))
     return hmac.compare_digest(got, expected)
+
+
+def request_password_reset(email_raw: str) -> None:
+    """Always succeed from caller's view; enqueue mail only if account exists."""
+    email = normalize_email(email_raw)
+    user = find_account(email) if valid_email(email) else None
+    if not user:
+        return
+    if str(user.get("password_hash") or "").startswith("oauth$"):
+        return
+    raw = secrets.token_urlsafe(32)
+    expires = datetime.now(timezone.utc) + timedelta(hours=1)
+    db.create_password_reset(secrets.token_hex(8), str(user["id"]), hash_refresh(raw), expires.isoformat())
+    origin = (config.PUBLIC_WEB_ORIGIN or "http://127.0.0.1:5173").rstrip("/")
+    reset_url = f"{origin}/login?reset_token={urllib.parse.quote(raw)}"
+    try:
+        from omaishort import emailer
+
+        emailer.notify_password_reset(str(user["email"]), reset_url)
+        emailer.flush_pending(limit=3)
+    except Exception:
+        pass
+
+
+def reset_password_with_token(token: str, new_password: str) -> dict[str, Any]:
+    row = db.get_password_reset_by_hash(hash_refresh(token))
+    if not row or row.get("used_at"):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired reset token")
+    expires = _parse_iso(row.get("expires_at"))
+    if not expires or expires < datetime.now(timezone.utc):
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired reset token")
+    user = db.get_user_by_id(str(row["user_id"]))
+    if not user:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "invalid or expired reset token")
+    db.update_user(str(user["id"]), password_hash=hash_password(new_password), failed_logins=0, locked_until=None)
+    db.mark_password_reset_used(str(row["id"]))
+    db.revoke_user_refresh(str(user["id"]))
+    fresh = db.get_user_by_id(str(user["id"]))
+    assert fresh
+    return fresh
 
 
 def dummy_hash() -> str:

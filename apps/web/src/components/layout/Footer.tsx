@@ -1,5 +1,7 @@
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { readSupportContact } from '../../api';
 import { SUPPORTED_LANGS, type SupportedLang } from '../../i18n';
 import { LanguageSwitcher } from './LanguageSwitcher';
 
@@ -7,6 +9,13 @@ export function Footer() {
   const { t, i18n } = useTranslation();
   const lang = SUPPORTED_LANGS.includes(i18n.language as SupportedLang) ? i18n.language : 'en';
   const year = new Date().getFullYear();
+  const [contact, setContact] = useState<{ support_email?: string | null; support_zalo_url?: string | null }>({});
+
+  useEffect(() => {
+    void readSupportContact()
+      .then(setContact)
+      .catch(() => undefined);
+  }, []);
 
   return (
     <footer className="site-footer" role="contentinfo">
@@ -32,6 +41,13 @@ export function Footer() {
             <ul>
               <li><a href="https://github.com/minhduy6868/omaishort---short-video-creation" target="_blank" rel="noopener noreferrer">{t('footer.github')}</a></li>
               <li><a href="https://github.com/minhduy6868/omaishort---short-video-creation/tree/main/docs" target="_blank" rel="noopener noreferrer">{t('footer.documentation')}</a></li>
+              <li><Link to="/support">Support</Link></li>
+              {contact.support_email ? (
+                <li><a href={`mailto:${contact.support_email}`}>{contact.support_email}</a></li>
+              ) : null}
+              {contact.support_zalo_url ? (
+                <li><a href={contact.support_zalo_url} target="_blank" rel="noopener noreferrer">Zalo</a></li>
+              ) : null}
             </ul>
           </div>
           <div className="footer-col">

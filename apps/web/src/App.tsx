@@ -6,6 +6,7 @@ import { AdminPage } from "./pages/AdminPage";
 import { ComposePage } from "./pages/ComposePage";
 import { Gate } from "./pages/Gate";
 import { JobPage } from "./pages/JobPage";
+import { SupportPage } from "./pages/SupportPage";
 import { WorkPage } from "./pages/WorkPage";
 import { useSession } from "./session";
 import "./App.css";
@@ -45,6 +46,7 @@ export default function App() {
     page = <ComposePage key={route.name} kind={route.name} />;
   }
   if (route.name === "account") page = <AccountPage />;
+  if (route.name === "support") page = <SupportPage />;
   if (route.name === "admin") page = <AdminPage />;
   if (route.name === "watch") page = <JobPage key={route.id} id={route.id} />;
 

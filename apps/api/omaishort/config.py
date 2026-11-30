@@ -106,6 +106,39 @@ PROMPTS_DIR = ROOT / "prompts"
 ASSETS_DIR = ROOT / "assets"
 SAMPLES_DIR = ROOT / "samples"
 
+# Billing / bank transfer (P0). Prefer settings table; env is fallback seed.
+# Default MB Bank receive account (ops can override in Admin or .env).
+BILLING_BANK_NAME = _env("BILLING_BANK_NAME", "MB Bank")
+BILLING_BANK_ACCOUNT = _env("BILLING_BANK_ACCOUNT", "0398389726")
+BILLING_BANK_HOLDER = _env("BILLING_BANK_HOLDER", "BUI THI LE THAM")
+BILLING_BANK_BIN = _env("BILLING_BANK_BIN", "970422")  # MB NAPAS BIN
+BILLING_ORDER_TTL_HOURS = _env_int("BILLING_ORDER_TTL_HOURS", 48)
+
+# SePay webhook (P1). Empty = integration idle; manual admin paid still works.
+SEPAY_WEBHOOK_SECRET = _env("SEPAY_WEBHOOK_SECRET")
+SEPAY_API_KEY = _env("SEPAY_API_KEY")  # Authorization: Apikey … when HMAC not used
+SEPAY_ENABLED = _env_bool("SEPAY_ENABLED", False)
+SEPAY_TEST_MODE = _env_bool("SEPAY_TEST_MODE", True)
+
+# Google OIDC for Studio users (P2) — not provider hubs.
+GOOGLE_CLIENT_ID = _env("GOOGLE_CLIENT_ID")
+GOOGLE_CLIENT_SECRET = _env("GOOGLE_CLIENT_SECRET")
+GOOGLE_REDIRECT_URI = _env("GOOGLE_REDIRECT_URI")  # e.g. http://127.0.0.1:8765/auth/google/callback
+PUBLIC_WEB_ORIGIN = _env("PUBLIC_WEB_ORIGIN", "http://127.0.0.1:5173").rstrip("/")
+
+# Transactional email (P2)
+SMTP_HOST = _env("SMTP_HOST")
+SMTP_PORT = _env_int("SMTP_PORT", 587)
+SMTP_USER = _env("SMTP_USER")
+SMTP_PASSWORD = _env("SMTP_PASSWORD")
+SMTP_FROM = _env("SMTP_FROM")  # "Omaishort <noreply@example.com>"
+SMTP_USE_TLS = _env_bool("SMTP_USE_TLS", True)
+EMAIL_ENABLED = _env_bool("EMAIL_ENABLED", False)
+
+# Support / contact (P3) — public links only; do not invent Zalo URLs.
+SUPPORT_EMAIL = _env("SUPPORT_EMAIL", "thambtl.23it@vku.udn.vn")
+SUPPORT_ZALO_URL = _env("SUPPORT_ZALO_URL", "https://zalo.me/84398389726")
+
 DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 

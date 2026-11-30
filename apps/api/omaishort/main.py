@@ -11,7 +11,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
 
-from omaishort import admin, billing, config, db, storage, uploads
+from omaishort import admin, billing, config, db, oauth_google, storage, support, uploads
 from omaishort.billing import (
     CreditsExhausted,
     assert_can_create_job,
@@ -22,14 +22,18 @@ from omaishort.billing import (
 )
 from omaishort.auth import (
     CurrentUser,
+    ForgotPasswordBody,
     LoginBody,
     RefreshBody,
     RegisterBody,
+    ResetPasswordBody,
     authenticate,
     clear_auth_cookies,
     hash_refresh,
     register_user,
+    request_password_reset,
     require_job,
+    reset_password_with_token,
     rotate_refresh,
     session_from_user,
     set_auth_cookies,
@@ -78,6 +82,8 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="omaishort", version="0.1.0", lifespan=lifespan)
 app.include_router(admin.router)
 app.include_router(billing.router)
+app.include_router(oauth_google.router)
+app.include_router(support.router)
 
 
 @app.exception_handler(CreditsExhausted)
@@ -482,6 +488,19 @@ def auth_me(user: CurrentUser) -> dict:
     if cloud_client.cloud_mode_enabled():
         return user
     return public_user_with_billing(user)
+
+
+@app.post("/auth/forgot-password")
+def auth_forgot_password(body: ForgotPasswordBody) -> dict[str, str]:
+    """Always returns the same message (no email enumeration)."""
+    request_password_reset(body.email)
+    return {"detail": "If that email exists, a reset link was sent."}
+
+
+@app.post("/auth/reset-password")
+def auth_reset_password(body: ResetPasswordBody, request: Request, response: Response) -> dict:
+    user = reset_password_with_token(body.token, body.password)
+    return session_from_user(user, response, request.headers.get("user-agent"))
 
 
 @app.post("/attachments", status_code=201)

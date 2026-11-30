@@ -145,13 +145,14 @@ Use the same shape for expired trial (`detail`: `trial expired` or `subscription
 
 ---
 
-## 8. Out of scope
+## 8. Payment automation (shipped upgrade)
 
-- SePay / VietQR / Stripe / PayPal webhooks
-- Email invoices, VAT, refunds to bank
-- Team seats, shared wallets
-- Metering by video seconds or I2V-only SKUs
-- Auto-renew without a new order
+- Manual bank transfer remains the fallback (admin `paid`).
+- Optional SePay webhook: `POST /billing/webhooks/sepay` (HMAC or API key). Matches `reference_code` (`OMAI…`), amount, dedupes `provider_txn_id`, then `activate_plan()`.
+- VietQR image URL from bank BIN + account settings (`img.vietqr.io`).
+- Admin bank settings: `PUT /admin/billing/settings`. Revenue: `paid_revenue_vnd` on overview (paid orders only).
+
+Still out of scope: Stripe/PayPal, VAT invoices, team seats, auto-renew without a new order.
 
 ---
 

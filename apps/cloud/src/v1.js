@@ -525,11 +525,14 @@ export async function handleV1(request, env) {
     if (pending) return errRes(409, "pending order already exists");
     const oid = randomHex(6);
     const ts = nowIso();
+    const ref = `OMAI${String(oid).toUpperCase()}`;
     await env.DB.prepare(
-      `INSERT INTO payment_orders (id, user_id, plan_code, amount_vnd, status, created_at, updated_at, paid_at, admin_note)
-       VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, NULL)`
+      `INSERT INTO payment_orders (
+         id, user_id, plan_code, amount_vnd, status, created_at, updated_at, paid_at, admin_note,
+         reference_code, transfer_content, expires_at, provider, provider_txn_id, qr_url, paid_amount_vnd
+       ) VALUES (?, ?, ?, ?, 'pending', ?, ?, NULL, NULL, ?, ?, NULL, 'manual', NULL, NULL, NULL)`
     )
-      .bind(oid, uid, code, Number(plan.price_vnd || 0), ts, ts)
+      .bind(oid, uid, code, Number(plan.price_vnd || 0), ts, ts, ref, ref)
       .run();
     const order = await env.DB.prepare("SELECT * FROM payment_orders WHERE id = ?").bind(oid).first();
     return jsonRes({ order, transfer_note: await transferNote(env) }, 201);

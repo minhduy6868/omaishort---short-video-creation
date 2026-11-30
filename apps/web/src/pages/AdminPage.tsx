@@ -3,19 +3,25 @@ import {
   cleanupAdminStorage,
   compactJobStorage,
   deleteAdminJob,
+  createAdminBillingPlan,
   grantAdminCredits,
   listAdminBillingOrders,
   listAdminJobs,
+  listAdminSupportTickets,
   listAdminUsers,
   openChatgptContent,
   patchAdminBillingOrder,
   patchAdminBillingPlan,
+  patchAdminSupportTicket,
   patchAdminUser,
   readAdminBillingOverview,
   readAdminOverview,
   readAdminStorage,
   readProviders,
+  readSupportTicket,
+  replySupportTicket,
   retryAdminJob,
+  saveAdminBillingSettings,
   saveAdminSettings,
   startChatgptLogin,
   startGrokLogin,
@@ -26,6 +32,8 @@ import {
   type PaymentOrder,
   type ProviderStatus,
   type StorageSummary,
+  type SupportMessage,
+  type SupportTicket,
 } from "../api";
 import {
   CounterCard,
@@ -42,12 +50,13 @@ import { useSession } from "../session";
 import { SiteThemePicker } from "../theme";
 import type { Job } from "../types";
 
-type AdminTab = "overview" | "users" | "jobs" | "storage" | "billing";
+type AdminTab = "overview" | "users" | "jobs" | "storage" | "billing" | "support";
 
 const TABS: { id: AdminTab; label: string }[] = [
   { id: "overview", label: "Tổng quan & Cloudflare" },
   { id: "users", label: "Người dùng" },
   { id: "billing", label: "Gói & đơn" },
+  { id: "support", label: "Hỗ trợ" },
   { id: "jobs", label: "Toàn bộ Job" },
   { id: "storage", label: "Lưu trữ Video Local" },
 ];
@@ -100,6 +109,8 @@ export function AdminPage() {
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [billingOverview, setBillingOverview] = useState<AdminBillingOverview | null>(null);
   const [billingOrders, setBillingOrders] = useState<PaymentOrder[]>([]);
+  const [orderFilter, setOrderFilter] = useState("all");
+  const [orderTotal, setOrderTotal] = useState(0);
   const [grantUserId, setGrantUserId] = useState("");
   const [grantCredits, setGrantCredits] = useState(3);
   const [editingPlanCode, setEditingPlanCode] = useState<string | null>(null);
@@ -108,6 +119,25 @@ export function AdminPage() {
     period_days: 30,
     price_vnd: 199000,
   });
+  const [bankForm, setBankForm] = useState({
+    bank_name: "",
+    bank_account: "",
+    bank_holder: "",
+    bank_bin: "",
+    transfer_note: "",
+  });
+  const [newPlan, setNewPlan] = useState({
+    code: "",
+    name: "",
+    credits: 30,
+    period_days: 30,
+    price_vnd: 299000,
+  });
+  const [supportTickets, setSupportTickets] = useState<SupportTicket[]>([]);
+  const [supportDetail, setSupportDetail] = useState<{ ticket: SupportTicket; messages: SupportMessage[] } | null>(
+    null,
+  );
+  const [supportReply, setSupportReply] = useState("");
   const [chatgptOpening, setChatgptOpening] = useState(false);
   const [grokOpening, setGrokOpening] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -120,14 +150,18 @@ export function AdminPage() {
     if (!isOperator) return;
     setError(null);
     try {
-      const [ov, usr, jb, st, prov, bill, orders] = await Promise.all([
+      const [ov, usr, jb, st, prov, bill, orders, tickets] = await Promise.all([
         readAdminOverview(),
         listAdminUsers(),
         listAdminJobs(),
         readAdminStorage(),
         readProviders(),
         readAdminBillingOverview(),
-        listAdminBillingOrders(),
+        listAdminBillingOrders({
+          status: orderFilter === "all" ? undefined : orderFilter,
+          limit: 50,
+        }),
+        listAdminSupportTickets(),
       ]);
       setOverview(ov);
       setUsers(usr);
@@ -135,11 +169,20 @@ export function AdminPage() {
       setStorageData(st);
       setProviders(prov);
       setBillingOverview(bill);
-      setBillingOrders(orders);
+      setBillingOrders(orders.orders);
+      setOrderTotal(orders.total);
+      setSupportTickets(tickets);
+      setBankForm({
+        bank_name: bill.bank?.bank_name || "",
+        bank_account: bill.bank?.bank_account || "",
+        bank_holder: bill.bank?.bank_holder || "",
+        bank_bin: bill.bank?.bank_bin || "",
+        transfer_note: bill.transfer_note || "",
+      });
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không tải được dữ liệu quản trị");
     }
-  }, [isOperator]);
+  }, [isOperator, orderFilter]);
 
   useEffect(() => {
     void refreshAll();
@@ -514,8 +557,75 @@ export function AdminPage() {
             <CounterCard label="Gói active" value={billingOverview?.stats.subscriptions_active ?? 0} />
             <CounterCard label="Đơn pending" value={billingOverview?.stats.orders_pending ?? 0} />
             <CounterCard label="Credit dùng hôm nay" value={billingOverview?.stats.credits_used_today ?? 0} />
+            <CounterCard
+              label="Doanh thu (paid)"
+              value={billingOverview?.stats.paid_revenue_vnd ?? 0}
+              hint={`${billingOverview?.stats.paid_orders ?? 0} đơn đã thanh toán`}
+            />
+            <CounterCard label="Doanh thu hôm nay" value={billingOverview?.stats.revenue_today_vnd ?? 0} />
+            <CounterCard label="Doanh thu tháng" value={billingOverview?.stats.revenue_month_vnd ?? 0} />
           </div>
-          <p className="meta">{billingOverview?.transfer_note}</p>
+          {(billingOverview?.stats.top_plans?.length ?? 0) > 0 ? (
+            <p className="meta">
+              Gói bán chạy:{" "}
+              {billingOverview?.stats.top_plans
+                ?.map((p) => `${p.plan_code} (${p.orders} · ${p.revenue_vnd.toLocaleString("vi-VN")}₫)`)
+                .join(" · ")}
+            </p>
+          ) : null}
+
+          <div className="section-head compact">
+            <div>
+              <p className="kicker">Bank</p>
+              <h2>Tài khoản nhận chuyển khoản</h2>
+            </div>
+          </div>
+          <div className="hub-actions" style={{ flexWrap: "wrap" }}>
+            <input
+              placeholder="Ngân hàng"
+              value={bankForm.bank_name}
+              onChange={(e) => setBankForm((p) => ({ ...p, bank_name: e.target.value }))}
+            />
+            <input
+              placeholder="Số tài khoản"
+              value={bankForm.bank_account}
+              onChange={(e) => setBankForm((p) => ({ ...p, bank_account: e.target.value }))}
+            />
+            <input
+              placeholder="Chủ tài khoản"
+              value={bankForm.bank_holder}
+              onChange={(e) => setBankForm((p) => ({ ...p, bank_holder: e.target.value }))}
+            />
+            <input
+              placeholder="BIN VietQR (vd 970436)"
+              value={bankForm.bank_bin}
+              onChange={(e) => setBankForm((p) => ({ ...p, bank_bin: e.target.value }))}
+            />
+          </div>
+          <label>
+            Nội dung hướng dẫn CK
+            <textarea
+              rows={2}
+              value={bankForm.transfer_note}
+              onChange={(e) => setBankForm((p) => ({ ...p, transfer_note: e.target.value }))}
+            />
+          </label>
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => {
+              setBusy(true);
+              void saveAdminBillingSettings(bankForm)
+                .then(() => {
+                  setMessage("Đã lưu thông tin chuyển khoản.");
+                  return refreshAll();
+                })
+                .catch((err) => setError(err instanceof Error ? err.message : "Lỗi lưu bank"))
+                .finally(() => setBusy(false));
+            }}
+          >
+            Lưu tài khoản nhận tiền
+          </button>
 
           <div className="section-head compact">
             <div>
@@ -706,15 +816,86 @@ export function AdminPage() {
 
           <div className="section-head compact">
             <div>
+              <p className="kicker">Plans</p>
+              <h2>Thêm gói mới</h2>
+            </div>
+          </div>
+          <div className="hub-actions" style={{ flexWrap: "wrap" }}>
+            <input
+              placeholder="code"
+              value={newPlan.code}
+              onChange={(e) => setNewPlan((p) => ({ ...p, code: e.target.value }))}
+            />
+            <input
+              placeholder="Tên"
+              value={newPlan.name}
+              onChange={(e) => setNewPlan((p) => ({ ...p, name: e.target.value }))}
+            />
+            <input
+              type="number"
+              placeholder="credits"
+              value={newPlan.credits}
+              onChange={(e) => setNewPlan((p) => ({ ...p, credits: Number(e.target.value) || 1 }))}
+              style={{ width: "6rem" }}
+            />
+            <input
+              type="number"
+              placeholder="ngày"
+              value={newPlan.period_days}
+              onChange={(e) => setNewPlan((p) => ({ ...p, period_days: Number(e.target.value) || 1 }))}
+              style={{ width: "5rem" }}
+            />
+            <input
+              type="number"
+              placeholder="giá VND"
+              value={newPlan.price_vnd}
+              onChange={(e) => setNewPlan((p) => ({ ...p, price_vnd: Number(e.target.value) || 0 }))}
+              style={{ width: "8rem" }}
+            />
+            <button
+              type="button"
+              disabled={busy || !newPlan.code || !newPlan.name}
+              onClick={() => {
+                setBusy(true);
+                void createAdminBillingPlan(newPlan)
+                  .then(() => {
+                    setMessage(`Đã tạo gói ${newPlan.code}.`);
+                    setNewPlan({ code: "", name: "", credits: 30, period_days: 30, price_vnd: 299000 });
+                    return refreshAll();
+                  })
+                  .catch((err) => setError(err instanceof Error ? err.message : "Lỗi tạo gói"))
+                  .finally(() => setBusy(false));
+              }}
+            >
+              Tạo gói
+            </button>
+          </div>
+
+          <div className="section-head compact">
+            <div>
               <p className="kicker">Orders</p>
-              <h2>Đơn thanh toán ({billingOrders.length})</h2>
+              <h2>
+                Đơn thanh toán ({billingOrders.length}/{orderTotal})
+              </h2>
+            </div>
+            <div className="segmented" aria-label="Lọc đơn">
+              {["all", "pending", "paid", "rejected", "canceled", "expired"].map((id) => (
+                <button
+                  key={id}
+                  type="button"
+                  className={orderFilter === id ? "active" : undefined}
+                  onClick={() => setOrderFilter(id)}
+                >
+                  {id}
+                </button>
+              ))}
             </div>
           </div>
           <div className="job-table-wrap">
             <table className="job-table">
               <thead>
                 <tr>
-                  <th>Mã</th>
+                  <th>Tham chiếu</th>
                   <th>User</th>
                   <th>Gói</th>
                   <th>Số tiền</th>
@@ -727,11 +908,11 @@ export function AdminPage() {
                 {billingOrders.map((order) => (
                   <tr key={order.id}>
                     <td>
-                      <code>{order.id}</code>
+                      <code>{order.reference_code || order.id}</code>
                     </td>
                     <td>{order.user_email || order.user_id}</td>
                     <td>{order.plan_code}</td>
-                    <td>{order.amount_vnd}</td>
+                    <td>{order.amount_vnd.toLocaleString("vi-VN")}</td>
                     <td>
                       <StatusPill
                         label={order.status}
@@ -749,7 +930,7 @@ export function AdminPage() {
                               setBusy(true);
                               void patchAdminBillingOrder(order.id, { status: "paid" })
                                 .then(() => {
-                                  setMessage(`Đã duyệt đơn ${order.id}.`);
+                                  setMessage(`Đã duyệt đơn ${order.reference_code || order.id}.`);
                                   return refreshAll();
                                 })
                                 .catch((err) => setError(err instanceof Error ? err.message : "Lỗi duyệt"))
@@ -764,7 +945,10 @@ export function AdminPage() {
                             disabled={busy}
                             onClick={() => {
                               setBusy(true);
-                              void patchAdminBillingOrder(order.id, { status: "rejected", admin_note: "rejected by admin" })
+                              void patchAdminBillingOrder(order.id, {
+                                status: "rejected",
+                                admin_note: "rejected by admin",
+                              })
                                 .then(() => {
                                   setMessage(`Đã từ chối đơn ${order.id}.`);
                                   return refreshAll();
@@ -783,6 +967,105 @@ export function AdminPage() {
               </tbody>
             </table>
           </div>
+        </section>
+      ) : null}
+
+      {tab === "support" ? (
+        <section className="panel">
+          <div className="section-head">
+            <div>
+              <p className="kicker">Support</p>
+              <h2>Ticket hỗ trợ ({supportTickets.length})</h2>
+            </div>
+          </div>
+          <div className="job-table-wrap">
+            <table className="job-table">
+              <thead>
+                <tr>
+                  <th>Mã</th>
+                  <th>User</th>
+                  <th>Loại</th>
+                  <th>Tiêu đề</th>
+                  <th>Trạng thái</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {supportTickets.map((t) => (
+                  <tr key={t.id}>
+                    <td>
+                      <code>{t.id}</code>
+                    </td>
+                    <td>{t.user_email || t.user_id}</td>
+                    <td>{t.category}</td>
+                    <td>{t.subject}</td>
+                    <td>
+                      <StatusPill label={t.status} tone={t.status === "closed" ? "done" : "running"} />
+                    </td>
+                    <td>
+                      <button
+                        type="button"
+                        className="ghost"
+                        onClick={() => {
+                          void readSupportTicket(t.id).then(setSupportDetail);
+                        }}
+                      >
+                        Xem
+                      </button>
+                      {t.status !== "closed" ? (
+                        <button
+                          type="button"
+                          className="ghost"
+                          disabled={busy}
+                          onClick={() => {
+                            setBusy(true);
+                            void patchAdminSupportTicket(t.id, "closed")
+                              .then(() => refreshAll())
+                              .finally(() => setBusy(false));
+                          }}
+                        >
+                          Đóng
+                        </button>
+                      ) : null}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {supportDetail ? (
+            <div className="panel" style={{ marginTop: 16 }}>
+              <h3>
+                {supportDetail.ticket.subject} · <code>{supportDetail.ticket.id}</code>
+              </h3>
+              <div className="ledger-block">
+                {supportDetail.messages.map((m) => (
+                  <p key={m.id} className="meta">
+                    <strong>{m.author_role}</strong> · {formatDate(m.created_at)}
+                    <br />
+                    {m.body}
+                  </p>
+                ))}
+              </div>
+              <textarea rows={3} value={supportReply} onChange={(e) => setSupportReply(e.target.value)} />
+              <button
+                type="button"
+                disabled={busy || !supportReply.trim()}
+                onClick={() => {
+                  setBusy(true);
+                  void replySupportTicket(supportDetail.ticket.id, supportReply.trim())
+                    .then(async () => {
+                      setSupportReply("");
+                      setSupportDetail(await readSupportTicket(supportDetail.ticket.id));
+                      return refreshAll();
+                    })
+                    .finally(() => setBusy(false));
+                }}
+              >
+                Trả lời
+              </button>
+            </div>
+          ) : null}
         </section>
       ) : null}
 

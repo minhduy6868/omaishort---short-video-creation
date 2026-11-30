@@ -231,14 +231,75 @@ export function AccountPage() {
               />
             </div>
             {billingMe?.pending_order ? (
-              <p className="meta">
-                Đơn <code>{billingMe.pending_order.id}</code> · {billingMe.pending_order.plan_code} ·{" "}
-                {formatVnd(billingMe.pending_order.amount_vnd)} đang chờ admin duyệt.{" "}
-                {billingMe.transfer_note}
-              </p>
+              <div className="panel" style={{ marginTop: 8 }}>
+                <p className="card-title">Đơn đang chờ thanh toán</p>
+                <p className="meta">
+                  Mã tham chiếu: <code>{billingMe.pending_order.reference_code || billingMe.pending_order.id}</code>
+                  {" · "}
+                  {billingMe.pending_order.plan_code} · {formatVnd(billingMe.pending_order.amount_vnd)}
+                </p>
+                <p className="meta">
+                  Nội dung CK (bắt buộc):{" "}
+                  <strong>{billingMe.pending_order.transfer_content || billingMe.pending_order.reference_code}</strong>
+                </p>
+                {(billingMe.bank?.bank_name || billingMe.bank?.bank_account) && (
+                  <p className="meta">
+                    {billingMe.bank.bank_name || "Ngân hàng"} · STK {billingMe.bank.bank_account}
+                    {billingMe.bank.bank_holder ? ` · ${billingMe.bank.bank_holder}` : ""}
+                  </p>
+                )}
+                <p className="meta">{billingMe.transfer_note || billingMe.bank?.transfer_note}</p>
+                {billingMe.pending_order.qr_url ? (
+                  <p>
+                    <img
+                      src={billingMe.pending_order.qr_url}
+                      alt="VietQR"
+                      width={220}
+                      height={220}
+                      style={{ background: "#fff", borderRadius: 8 }}
+                    />
+                  </p>
+                ) : null}
+              </div>
             ) : (
               <p className="meta">{billingMe?.transfer_note}</p>
             )}
+            {billingMe?.orders && billingMe.orders.length > 0 ? (
+              <div className="ledger-block">
+                <p className="card-title">Lịch sử mua gói</p>
+                <div className="attachment-table-wrap">
+                  <table className="job-table attachment-table">
+                    <thead>
+                      <tr>
+                        <th>Tham chiếu</th>
+                        <th>Gói</th>
+                        <th>Số tiền</th>
+                        <th>Trạng thái</th>
+                        <th>Thời gian</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {billingMe.orders.slice(0, 10).map((order) => (
+                        <tr key={order.id}>
+                          <td>
+                            <code>{order.reference_code || order.id}</code>
+                          </td>
+                          <td>{order.plan_code}</td>
+                          <td>{formatVnd(order.amount_vnd)}</td>
+                          <td>
+                            <StatusPill
+                              label={order.status}
+                              tone={order.status === "paid" ? "done" : order.status === "pending" ? "running" : "idle"}
+                            />
+                          </td>
+                          <td>{formatDate(order.created_at)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : null}
             <div className="job-table-wrap">
               <table className="job-table">
                 <thead>

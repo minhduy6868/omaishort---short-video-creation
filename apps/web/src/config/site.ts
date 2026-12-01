@@ -5,7 +5,7 @@
 
 export const SITE_CONFIG = {
   /** Default fallback domain if env vars are missing */
-  defaultDomain: 'https://omaishort.com',
+  defaultDomain: 'https://omaishort.ourvibe.tech',
 
   /** Resolves current site URL from env vars or fallback */
   get siteUrl(): string {

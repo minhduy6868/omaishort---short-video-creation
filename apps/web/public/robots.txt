@@ -17,4 +17,4 @@ Disallow: /account
 Disallow: /auth/
 Disallow: /jobs
 
-Sitemap: https://omaishort.com/sitemap.xml
+Sitemap: https://omaishort.ourvibe.tech/sitemap.xml

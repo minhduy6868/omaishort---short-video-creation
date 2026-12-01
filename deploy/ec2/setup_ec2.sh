@@ -41,9 +41,9 @@ API_PORT=8765
 AUTH_SECRET=${SECRET}
 DATABASE_URL=sqlite:///${APP_DIR}/data/omaishort.db
 DATA_DIR=${APP_DIR}/data
-# Update PUBLIC_WEB_ORIGIN and CORS_ORIGINS to your Cloudflare Pages / domain URL:
-PUBLIC_WEB_ORIGIN=https://omaishort.pages.dev
-CORS_ORIGINS=https://omaishort.pages.dev
+# Update PUBLIC_WEB_ORIGIN and CORS_ORIGINS if you add extra domains:
+PUBLIC_WEB_ORIGIN=https://omaishort.ourvibe.tech
+CORS_ORIGINS=https://omaishort.ourvibe.tech,https://omaishort.pages.dev
 AUTH_COOKIE_SECURE=1
 AUTH_COOKIE_SAMESITE=none
 EOF
@@ -78,5 +78,5 @@ sleep 2
 curl -fsS http://127.0.0.1:8765/health && echo ""
 echo "Done! Next steps:"
 echo "  1. Edit ${APP_DIR}/.env (API keys, CORS_ORIGINS, PUBLIC_WEB_ORIGIN, optional D1/Google/SePay)."
-echo "  2. Edit /etc/nginx/sites-available/omaishort with your domain and run: sudo certbot --nginx -d api.yourdomain.com"
-echo "  3. Set GitHub Actions variable VITE_API_BASE_URL=https://api.yourdomain.com (or http://<EC2_IP>) for Cloudflare Pages."
+echo "  2. Point DNS A record to this EC2 IP and run: sudo certbot --nginx -d omaishort.ourvibe.tech -d api.omaishort.ourvibe.tech"
+echo "  3. If hosting FE on Cloudflare Pages, set GitHub Actions variable VITE_API_BASE_URL=https://api.omaishort.ourvibe.tech (or https://omaishort.ourvibe.tech)."

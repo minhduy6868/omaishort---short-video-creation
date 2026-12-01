@@ -1,66 +1,66 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
-    <loc>https://omaishort.com/vi</loc>
-    <xhtml:link rel="alternate" hreflang="vi" href="https://omaishort.com/vi" />
-    <xhtml:link rel="alternate" hreflang="en" href="https://omaishort.com/en" />
-    <xhtml:link rel="alternate" hreflang="ja" href="https://omaishort.com/ja" />
-    <xhtml:link rel="alternate" hreflang="x-default" href="https://omaishort.com/en" />
+    <loc>https://omaishort.ourvibe.tech/vi</loc>
+    <xhtml:link rel="alternate" hreflang="vi" href="https://omaishort.ourvibe.tech/vi" />
+    <xhtml:link rel="alternate" hreflang="en" href="https://omaishort.ourvibe.tech/en" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://omaishort.ourvibe.tech/ja" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://omaishort.ourvibe.tech/en" />
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/en</loc>
+    <loc>https://omaishort.ourvibe.tech/en</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/ja</loc>
+    <loc>https://omaishort.ourvibe.tech/ja</loc>
     <changefreq>weekly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/vi/privacy</loc>
+    <loc>https://omaishort.ourvibe.tech/vi/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/en/privacy</loc>
+    <loc>https://omaishort.ourvibe.tech/en/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/ja/privacy</loc>
+    <loc>https://omaishort.ourvibe.tech/ja/privacy</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/vi/terms</loc>
+    <loc>https://omaishort.ourvibe.tech/vi/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/en/terms</loc>
+    <loc>https://omaishort.ourvibe.tech/en/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/ja/terms</loc>
+    <loc>https://omaishort.ourvibe.tech/ja/terms</loc>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/vi/cookies</loc>
+    <loc>https://omaishort.ourvibe.tech/vi/cookies</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/en/cookies</loc>
+    <loc>https://omaishort.ourvibe.tech/en/cookies</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://omaishort.com/ja/cookies</loc>
+    <loc>https://omaishort.ourvibe.tech/ja/cookies</loc>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>

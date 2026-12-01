@@ -4,6 +4,7 @@
 
 **AI Short-Video Studio — Biến kịch bản, bài báo, chủ đề kiến thức, GitHub repo hoặc video mẫu thành video dọc `1080×1920 @ 30fps` chuẩn viral.**
 
+[![Website](https://img.shields.io/badge/Live-omaishort.ourvibe.tech-FF5C39?logo=cloudflare&logoColor=white)](https://omaishort.ourvibe.tech)
 [![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](apps/api/requirements.txt)
 [![React 19 + Vite](https://img.shields.io/badge/Studio-React%2019%20+%20Vite-646CFF?logo=vite&logoColor=white)](apps/web/package.json)
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](apps/api/omaishort/main.py)
@@ -144,8 +145,8 @@ cd ..\..
 
 `omaishort` hỗ trợ đầy đủ 2 mô hình triển khai EC2 với bộ script dựng sẵn trong [`deploy/ec2/`](deploy/ec2/):
 
-- **Mô hình A (Khuyên dùng — Tách FE & BE):** Frontend chạy miễn phí trên **Cloudflare Pages** (`omaishort.pages.dev` / `omaishort.com`), gọi API Backend & FFmpeg render trên **AWS EC2** (`https://api.yourdomain.com` hoặc `http://<EC2_PUBLIC_IP>:8765`).
-- **Mô hình B (All-in-One trên 1 máy EC2):** EC2 phục vụ đồng thời cả Frontend tĩnh (`apps/web/dist`) lẫn Backend FastAPI trên cùng một domain (đặt `SERVE_WEB_DIST=1` trong `.env`).
+- **Mô hình A (Khuyên dùng — Tách FE & BE):** Frontend chạy trên **Cloudflare Pages** (`https://omaishort.ourvibe.tech`), gọi API Backend & FFmpeg render trên **AWS EC2** (`https://api.omaishort.ourvibe.tech` hoặc `http://<EC2_PUBLIC_IP>:8765`).
+- **Mô hình B (All-in-One trên 1 máy EC2):** EC2 phục vụ đồng thời cả Frontend tĩnh (`apps/web/dist`) lẫn Backend FastAPI trên cùng một domain **`https://omaishort.ourvibe.tech`** (đặt `SERVE_WEB_DIST=1` trong `.env`).
 
 ### Bước 1: Chuẩn bị EC2 Instance
 
@@ -180,11 +181,11 @@ Script tự động cài Python, FFmpeg, font tiếng Việt (`fonts-noto-core`,
 Mở `~/omaishort/.env` trên EC2 và thiết lập:
 
 ```env
-# --- Mạng & CORS cho Frontend (Cloudflare Pages / Domain) ---
+# --- Mạng & CORS cho Frontend (omaishort.ourvibe.tech) ---
 API_HOST=127.0.0.1                  # Dùng 0.0.0.0 nếu chạy Docker hoặc không qua Nginx
 API_PORT=8765
-PUBLIC_WEB_ORIGIN=https://omaishort.pages.dev
-CORS_ORIGINS=https://omaishort.pages.dev,https://omaishort.com
+PUBLIC_WEB_ORIGIN=https://omaishort.ourvibe.tech
+CORS_ORIGINS=https://omaishort.ourvibe.tech,https://omaishort.pages.dev
 
 # Khi FE (Cloudflare Pages) và BE (EC2 HTTPS) khác domain:
 AUTH_COOKIE_SECURE=1
@@ -209,21 +210,20 @@ ELEVENLABS_API_KEY=
 # --- Google OAuth & SePay Webhook (tùy chọn) ---
 # GOOGLE_CLIENT_ID=
 # GOOGLE_CLIENT_SECRET=
-# GOOGLE_REDIRECT_URI=https://api.yourdomain.com/auth/google/callback
+# GOOGLE_REDIRECT_URI=https://api.omaishort.ourvibe.tech/auth/google/callback
 # SEPAY_ENABLED=1
 # SEPAY_WEBHOOK_SECRET=
 ```
 
-Sau khi sửa `.env`, khởi động lại dịch vụ và gắn SSL miễn phí (nếu dùng domain):
+Sau khi sửa `.env`, khởi động lại dịch vụ và gắn SSL miễn phí:
 
 ```bash
 sudo systemctl restart omaishort-api
 sudo systemctl status omaishort-api
 
-# Gắn HTTPS với Let's Encrypt (khuyên dùng cho Google OAuth, SePay & Cookie Secure):
+# Gắn HTTPS với Let's Encrypt (trỏ DNS A record omaishort.ourvibe.tech / api.omaishort.ourvibe.tech về IP EC2):
 sudo apt-get install -y certbot python3-certbot-nginx
-sudo nano /etc/nginx/sites-available/omaishort   # Đổi server_name thành api.yourdomain.com
-sudo certbot --nginx -d api.yourdomain.com
+sudo certbot --nginx -d omaishort.ourvibe.tech -d api.omaishort.ourvibe.tech
 ```
 
 ### Bước 4: Gắn URL Backend EC2 vào Frontend
@@ -232,17 +232,17 @@ Chọn 1 trong 3 cách (tùy nơi bạn chạy Frontend):
 
 1. **Cloudflare Pages tự động qua GitHub Actions (`.github/workflows/cd-pages.yml`):**
    - Vào GitHub Repo → **Settings → Secrets and variables → Actions → Variables** → tạo biến:
-     - `VITE_API_BASE_URL` = `https://api.yourdomain.com` *(hoặc `http://<EC2_PUBLIC_IP>:8765`)*
+     - `VITE_API_BASE_URL` = `https://api.omaishort.ourvibe.tech` *(hoặc `http://<EC2_PUBLIC_IP>:8765`)*
    - Push lên `main` hoặc chạy lại workflow **cd-pages** — bản build web sẽ tự động gọi toàn bộ API, ảnh still, `<video>` và `Tải MP4` về EC2 của bạn.
 2. **Build thủ công hoặc Dev local trỏ thẳng tới EC2:**
    ```powershell
    # Build production trỏ tới EC2:
    cd apps\web
-   $env:VITE_API_BASE_URL="https://api.yourdomain.com"
+   $env:VITE_API_BASE_URL="https://api.omaishort.ourvibe.tech"
    npm run build
 
    # Hoặc chạy Vite dev local nhưng dùng BE trên EC2:
-   $env:VITE_API_PROXY_TARGET="https://api.yourdomain.com"
+   $env:VITE_API_PROXY_TARGET="https://api.omaishort.ourvibe.tech"
    npm run dev
    ```
 3. **All-in-One trên chính EC2 (không cần Cloudflare Pages):**
@@ -251,16 +251,16 @@ Chọn 1 trong 3 cách (tùy nơi bạn chạy Frontend):
    echo "SERVE_WEB_DIST=1" >> ~/omaishort/.env
    sudo systemctl restart omaishort-api
    ```
-   Truy cập thẳng `https://yourdomain.com` (hoặc `http://<EC2_PUBLIC_IP>`).
+   Truy cập thẳng **`https://omaishort.ourvibe.tech`**.
 
 ### Kiểm tra nhanh sau khi gắn EC2
 
 ```bash
-curl -i https://api.yourdomain.com/health
+curl -i https://api.omaishort.ourvibe.tech/health
 # => {"status":"ok"}
 
-curl -i -H "Origin: https://omaishort.pages.dev" https://api.yourdomain.com/site/theme
-# => HTTP 200 kèm header Access-Control-Allow-Origin: https://omaishort.pages.dev
+curl -i -H "Origin: https://omaishort.ourvibe.tech" https://api.omaishort.ourvibe.tech/site/theme
+# => HTTP 200 kèm header Access-Control-Allow-Origin: https://omaishort.ourvibe.tech
 ```
 
 ---

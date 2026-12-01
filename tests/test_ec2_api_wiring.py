@@ -10,14 +10,14 @@ from omaishort import auth, config, db
 
 
 def test_cors_origins_list_merges_public_origin_and_csv(monkeypatch) -> None:
-    monkeypatch.setattr(config, "PUBLIC_WEB_ORIGIN", "https://omaishort.pages.dev/")
-    monkeypatch.setenv("CORS_ORIGINS", "https://omaishort.com/, https://studio.omaishort.com")
+    monkeypatch.setattr(config, "PUBLIC_WEB_ORIGIN", "https://omaishort.ourvibe.tech/")
+    monkeypatch.setenv("CORS_ORIGINS", "https://omaishort.pages.dev/, https://api.omaishort.ourvibe.tech")
     origins = config.cors_origins_list()
     assert "http://127.0.0.1:5173" in origins
     assert "http://localhost:5173" in origins
+    assert "https://omaishort.ourvibe.tech" in origins
     assert "https://omaishort.pages.dev" in origins
-    assert "https://omaishort.com" in origins
-    assert "https://studio.omaishort.com" in origins
+    assert "https://api.omaishort.ourvibe.tech" in origins
     assert len(origins) == len(set(origins))
 
 

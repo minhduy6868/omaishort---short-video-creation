@@ -130,7 +130,7 @@ def robots_txt() -> Response:
         "Disallow: /account\n"
         "Disallow: /auth/\n"
         "Disallow: /jobs\n\n"
-        "Sitemap: https://omaishort.com/sitemap.xml\n"
+        "Sitemap: https://omaishort.ourvibe.tech/sitemap.xml\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
 
@@ -138,18 +138,18 @@ def robots_txt() -> Response:
 @app.get("/sitemap.xml")
 def sitemap_xml() -> Response:
     urls = (
-        "https://omaishort.com/vi",
-        "https://omaishort.com/en",
-        "https://omaishort.com/ja",
-        "https://omaishort.com/vi/privacy",
-        "https://omaishort.com/en/privacy",
-        "https://omaishort.com/ja/privacy",
-        "https://omaishort.com/vi/terms",
-        "https://omaishort.com/en/terms",
-        "https://omaishort.com/ja/terms",
-        "https://omaishort.com/vi/cookies",
-        "https://omaishort.com/en/cookies",
-        "https://omaishort.com/ja/cookies",
+        "https://omaishort.ourvibe.tech/vi",
+        "https://omaishort.ourvibe.tech/en",
+        "https://omaishort.ourvibe.tech/ja",
+        "https://omaishort.ourvibe.tech/vi/privacy",
+        "https://omaishort.ourvibe.tech/en/privacy",
+        "https://omaishort.ourvibe.tech/ja/privacy",
+        "https://omaishort.ourvibe.tech/vi/terms",
+        "https://omaishort.ourvibe.tech/en/terms",
+        "https://omaishort.ourvibe.tech/ja/terms",
+        "https://omaishort.ourvibe.tech/vi/cookies",
+        "https://omaishort.ourvibe.tech/en/cookies",
+        "https://omaishort.ourvibe.tech/ja/cookies",
     )
     items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
     xml = (

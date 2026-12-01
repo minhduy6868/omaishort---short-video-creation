@@ -9,6 +9,7 @@ import {
   listAdminJobs,
   listAdminSupportTickets,
   listAdminUsers,
+  mediaUrl,
   openChatgptContent,
   patchAdminBillingOrder,
   patchAdminBillingPlan,
@@ -1145,7 +1146,7 @@ export function AdminPage() {
                               Xem
                             </button>
                             {job.status === "done" && job.storage?.mp4_ready ? (
-                              <a className="button ghost" href={`/jobs/${encodeURIComponent(job.id)}/download`} download>
+                              <a className="button ghost" href={mediaUrl(`/jobs/${encodeURIComponent(job.id)}/download`)} download>
                                 Tải MP4
                               </a>
                             ) : null}
@@ -1279,7 +1280,7 @@ export function AdminPage() {
                       <td>
                         <div className="hub-actions">
                           {item.download_url ? (
-                            <a className="button ghost" href={item.download_url} download>
+                            <a className="button ghost" href={mediaUrl(item.download_url)} download>
                               Tải MP4
                             </a>
                           ) : null}

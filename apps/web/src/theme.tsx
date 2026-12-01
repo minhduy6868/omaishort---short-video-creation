@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from "react";
-import { putSiteTheme } from "./api";
+import { apiUrl, putSiteTheme } from "./api";
 
 export const THEMES = [
   {
@@ -57,7 +57,7 @@ export function initTheme(): void {
     return;
   }
   apply(cached());
-  void fetch("/site/theme")
+  void fetch(apiUrl("/site/theme"))
     .then((res) => (res.ok ? res.json() : null))
     .then((body: { theme?: unknown } | null) => {
       if (isTheme(body?.theme)) remember(body.theme);

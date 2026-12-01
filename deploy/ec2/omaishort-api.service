@@ -1,0 +1,20 @@
+[Unit]
+Description=omaishort FastAPI Backend Engine
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=__APP_USER__
+Group=__APP_USER__
+WorkingDirectory=__APP_DIR__
+Environment=PYTHONUNBUFFERED=1
+Environment=PYTHONPATH=__APP_DIR__/apps/api:__APP_DIR__/packages/schema
+EnvironmentFile=-__APP_DIR__/.env
+ExecStart=__APP_DIR__/apps/api/.venv/bin/uvicorn omaishort.main:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips=*
+Restart=always
+RestartSec=3
+LimitNOFILE=65536
+
+[Install]
+WantedBy=multi-user.target

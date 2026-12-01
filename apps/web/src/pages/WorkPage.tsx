@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { deleteJob, listJobs, pauseJob } from "../api";
+import { deleteJob, listJobs, mediaUrl, pauseJob } from "../api";
 import { CounterCard, PageHeader, ProgressBar, StatusPill, progressCopy, progressFromJob, stageLabel, toneForStatus } from "../components";
 import { useNav } from "../nav";
 import { useSession } from "../session";
@@ -341,7 +341,7 @@ export function WorkPage() {
                             </button>
                           ) : null}
                           {job.status === "done" && job.storage?.mp4_ready ? (
-                            <a className="button ghost" href={`/jobs/${encodeURIComponent(job.id)}/download`} download>
+                            <a className="button ghost" href={mediaUrl(`/jobs/${encodeURIComponent(job.id)}/download`)} download>
                               Tải MP4
                             </a>
                           ) : job.status === "done" ? (

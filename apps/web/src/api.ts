@@ -119,6 +119,59 @@ export function bindAuthLost(handler: (() => void) | null) {
 }
 
 const SESSION_HINT_KEY = "omaishort.had_session";
+const REFRESH_STORE_KEY = "omaishort.rt";
+const API_URL_OVERRIDE_KEY = "omaishort.api_url";
+
+function resolveApiBaseUrl(): string {
+  const fromEnv = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
+  if (fromEnv) return fromEnv.replace(/\/+$/, "");
+  if (typeof window !== "undefined") {
+    const winVal = (window as Window & { __OMAISHORT_API_URL__?: string }).__OMAISHORT_API_URL__;
+    if (typeof winVal === "string" && winVal.trim()) return winVal.trim().replace(/\/+$/, "");
+    try {
+      const saved = localStorage.getItem(API_URL_OVERRIDE_KEY)?.trim();
+      if (saved) return saved.replace(/\/+$/, "");
+    } catch {
+      /* ignore */
+    }
+  }
+  return "";
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+export function apiUrl(path: string): string {
+  if (!path) return API_BASE_URL || "/";
+  if (/^https?:\/\//i.test(path)) return path;
+  const clean = path.startsWith("/") ? path : `/${path}`;
+  return API_BASE_URL ? `${API_BASE_URL}${clean}` : clean;
+}
+
+export function mediaUrl(path: string): string {
+  const base = apiUrl(path);
+  if (!API_BASE_URL || !accessToken) return base;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}token=${encodeURIComponent(accessToken)}`;
+}
+
+function storeCrossOriginRefresh(token: string | null) {
+  if (!API_BASE_URL) return;
+  try {
+    if (token) sessionStorage.setItem(REFRESH_STORE_KEY, token);
+    else sessionStorage.removeItem(REFRESH_STORE_KEY);
+  } catch {
+    /* ignore */
+  }
+}
+
+function readCrossOriginRefresh(): string | null {
+  if (!API_BASE_URL) return null;
+  try {
+    return sessionStorage.getItem(REFRESH_STORE_KEY);
+  } catch {
+    return null;
+  }
+}
 
 function markSessionHint(active: boolean) {
   try {
@@ -131,7 +184,7 @@ function markSessionHint(active: boolean) {
 
 export function hasSessionHint(): boolean {
   try {
-    return localStorage.getItem(SESSION_HINT_KEY) === "1";
+    return localStorage.getItem(SESSION_HINT_KEY) === "1" || Boolean(readCrossOriginRefresh());
   } catch {
     return false;
   }
@@ -140,15 +193,26 @@ export function hasSessionHint(): boolean {
 async function refreshSession(): Promise<boolean> {
   if (!refreshInflight) {
     refreshInflight = (async () => {
-      const refreshed = await fetch("/auth/refresh", { method: "POST", credentials: "include" });
+      const storedRefresh = readCrossOriginRefresh();
+      const init: RequestInit = storedRefresh
+        ? {
+            method: "POST",
+            credentials: "include",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ refresh_token: storedRefresh }),
+          }
+        : { method: "POST", credentials: "include" };
+      const refreshed = await fetch(apiUrl("/auth/refresh"), init);
       if (!refreshed.ok) {
         setAccessToken(null);
+        storeCrossOriginRefresh(null);
         markSessionHint(false);
         onAuthLost?.();
         return false;
       }
       const payload = (await refreshed.json()) as AuthPayload;
       setAccessToken(payload.access_token);
+      storeCrossOriginRefresh(payload.refresh_token);
       markSessionHint(true);
       return true;
     })().finally(() => {
@@ -183,7 +247,7 @@ async function parseError(res: Response, fallback: string): Promise<Error> {
 const NO_REFRESH = ["/auth/refresh", "/auth/login", "/auth/register", "/auth/logout"];
 
 async function request(path: string, init: RequestInit = {}, retry = true): Promise<Response> {
-  const res = await fetch(path, { credentials: "include", ...init, headers: headers(init.headers) });
+  const res = await fetch(apiUrl(path), { credentials: "include", ...init, headers: headers(init.headers) });
   if (res.status !== 401 || !retry || NO_REFRESH.some((p) => path.startsWith(p))) return res;
   const ok = await refreshSession();
   if (!ok) return res;
@@ -194,12 +258,12 @@ export function dataFileUrl(abs: string | undefined): string | null {
   if (!abs) return null;
   const norm = abs.replace(/\\/g, "/").trim();
   if (!norm) return null;
-  if (norm.startsWith("/files/")) return norm;
+  if (norm.startsWith("/files/")) return mediaUrl(norm);
   const match = norm.match(/(?:^|\/)((?:jobs|attachments|templates)\/.+)$/i);
-  if (match) return `/files/${match[1]}`;
+  if (match) return mediaUrl(`/files/${match[1]}`);
   const idx = norm.toLowerCase().lastIndexOf("/data/");
   if (idx === -1) return null;
-  return `/files/${norm.slice(idx + "/data/".length)}`;
+  return mediaUrl(`/files/${norm.slice(idx + "/data/".length)}`);
 }
 
 export async function register(email: string, password: string, displayName?: string): Promise<AuthUser> {
@@ -215,6 +279,7 @@ export async function register(email: string, password: string, displayName?: st
   if (!res.ok) throw await parseError(res, "Could not register");
   const payload = (await res.json()) as AuthPayload;
   setAccessToken(payload.access_token);
+  storeCrossOriginRefresh(payload.refresh_token);
   markSessionHint(true);
   return payload.user;
 }
@@ -232,13 +297,26 @@ export async function login(email: string, password: string): Promise<AuthUser> 
   if (!res.ok) throw await parseError(res, "Could not sign in");
   const payload = (await res.json()) as AuthPayload;
   setAccessToken(payload.access_token);
+  storeCrossOriginRefresh(payload.refresh_token);
   markSessionHint(true);
   return payload.user;
 }
 
 export async function logout(): Promise<void> {
-  await request("/auth/logout", { method: "POST" }, false);
+  const storedRefresh = readCrossOriginRefresh();
+  await request(
+    "/auth/logout",
+    storedRefresh
+      ? {
+          method: "POST",
+          headers: headers(undefined, true),
+          body: JSON.stringify({ refresh_token: storedRefresh }),
+        }
+      : { method: "POST" },
+    false,
+  );
   setAccessToken(null);
+  storeCrossOriginRefresh(null);
   markSessionHint(false);
 }
 
@@ -285,7 +363,7 @@ export async function readJob(id: string): Promise<Job> {
 
 export async function readVoices(language?: string): Promise<VoiceOption[]> {
   const q = language ? `?language=${encodeURIComponent(language)}` : "";
-  const res = await fetch(`/voices${q}`, { credentials: "include" });
+  const res = await fetch(apiUrl(`/voices${q}`), { credentials: "include" });
   if (!res.ok) return [];
   const data = (await res.json()) as { voices?: VoiceOption[] };
   return Array.isArray(data.voices) ? data.voices : [];
@@ -1116,7 +1194,7 @@ export async function readScriptPresets(): Promise<{
   viral_presets: Record<string, ViralPreset[]>;
   caption_presets: CaptionPreset[];
 }> {
-  const res = await fetch("/scripts/presets", { credentials: "include" });
+  const res = await fetch(apiUrl("/scripts/presets"), { credentials: "include" });
   if (!res.ok) return { viral_presets: {}, caption_presets: [] };
   return (await res.json()) as {
     viral_presets: Record<string, ViralPreset[]>;

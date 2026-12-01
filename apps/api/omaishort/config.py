@@ -89,11 +89,16 @@ WHISPER_MODEL = _env("WHISPER_MODEL", "tiny")
 API_HOST = _env("API_HOST", "127.0.0.1")
 API_PORT = int(_env("API_PORT", "8765") or "8765")
 PORTABLE_MODE = _env_bool("OMAISHORT_PORTABLE", False)
+SERVE_WEB_DIST = _env_bool("SERVE_WEB_DIST", False)
 AUTH_SECRET = _env("AUTH_SECRET")
 AUTH_SIGNUP = _env_bool("AUTH_SIGNUP", True)
 AUTH_COOKIE_SECURE = _env_bool("AUTH_COOKIE_SECURE", False)
+AUTH_COOKIE_SAMESITE = _env("AUTH_COOKIE_SAMESITE", "lax").lower()
+if AUTH_COOKIE_SAMESITE not in ("lax", "strict", "none"):
+    AUTH_COOKIE_SAMESITE = "lax"
 AUTH_ACCESS_TTL_SEC = _env_int("AUTH_ACCESS_TTL_SEC", 900)
 AUTH_REFRESH_TTL_SEC = _env_int("AUTH_REFRESH_TTL_SEC", 14 * 24 * 3600)
+CORS_ORIGINS = _env("CORS_ORIGINS")
 DATABASE_URL = _env("DATABASE_URL")
 D1_WORKER_URL = _env("D1_WORKER_URL")
 D1_WORKER_KEY = _env("D1_WORKER_KEY")
@@ -140,6 +145,20 @@ SUPPORT_EMAIL = _env("SUPPORT_EMAIL", "thambtl.23it@vku.udn.vn")
 SUPPORT_ZALO_URL = _env("SUPPORT_ZALO_URL", "https://zalo.me/84398389726")
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
+
+
+def cors_origins_list() -> list[str]:
+    """Build allowed CORS origins for local Vite dev + PUBLIC_WEB_ORIGIN + CORS_ORIGINS (EC2/Pages)."""
+    origins: list[str] = ["http://127.0.0.1:5173", "http://localhost:5173"]
+    candidates = [PUBLIC_WEB_ORIGIN]
+    raw_extra = os.environ.get("CORS_ORIGINS", "").strip() or CORS_ORIGINS
+    if raw_extra:
+        candidates.extend(raw_extra.split(","))
+    for item in candidates:
+        clean = item.strip().rstrip("/")
+        if clean and clean not in origins:
+            origins.append(clean)
+    return origins
 
 
 def default_subtitle_style():

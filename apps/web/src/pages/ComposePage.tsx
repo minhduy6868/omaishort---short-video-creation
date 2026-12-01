@@ -7,6 +7,7 @@ import {
   draftScript,
   listAttachments,
   listTemplates,
+  mediaUrl,
   readProviders,
   readScriptPresets,
   readVoices,
@@ -1022,7 +1023,7 @@ export function ComposePage({ kind }: { kind: VideoKind }) {
                         <div key={shot.index} className="shot-tile">
                           {shot.frame_rel ? (
                             <img
-                              src={`/files/${shot.frame_rel}`}
+                              src={mediaUrl(`/files/${shot.frame_rel}`)}
                               alt={`Shot ${shot.index}`}
                               onError={(e) => {
                                 e.currentTarget.style.display = "none";

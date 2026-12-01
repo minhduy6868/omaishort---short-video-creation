@@ -1,234 +1,349 @@
+<div align="center">
+
 # omaishort
 
-Paste a story, a news URL, a topic, or a GitHub README. omaishort writes voiceover, stills, karaoke captions, and a **1080×1920 @ 30fps** short.
+**AI Short-Video Studio — Biến kịch bản, bài báo, chủ đề kiến thức, GitHub repo hoặc video mẫu thành video dọc `1080×1920 @ 30fps` chuẩn viral.**
 
-**Drama** is the short-story video (locked faces, motion). **News** and **knowledge** are editorial still collages (ảnh ghép) — not character cinema.
+[![Python 3.11+](https://img.shields.io/badge/Python-3.11+-3776AB?logo=python&logoColor=white)](apps/api/requirements.txt)
+[![React 19 + Vite](https://img.shields.io/badge/Studio-React%2019%20+%20Vite-646CFF?logo=vite&logoColor=white)](apps/web/package.json)
+[![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](apps/api/omaishort/main.py)
+[![Cloudflare D1 + Pages](https://img.shields.io/badge/Cloud-Cloudflare%20D1%20%2B%20Pages-F38020?logo=cloudflare&logoColor=white)](apps/cloud)
+[![AWS EC2 Ready](https://img.shields.io/badge/Deploy-AWS%20EC2%20Ready-232F3E?logo=amazonaws&logoColor=white)](deploy/ec2)
 
-| Kind | Paste | Picture | Voice / motion |
+[Demo](#demo-thực-tế) · [Tính năng nổi bật](#tính-năng-nổi-bật) · [Kiến trúc & Pipeline](#kiến-trúc--pipeline) · [Chạy Local](#chạy-local-windows--linux) · [Triển khai AWS EC2](#triển-khai-backend-lên-aws-ec2--gắn-api) · [CLI & API](#cli--api-nhanh)
+
+</div>
+
+---
+
+## Tổng quan
+
+**omaishort** được thiết kế xoay quanh **một hợp đồng dựng phim thống nhất**: mọi video ngắn đều đi qua cấu trúc giữ chân **5 nhịp (`hook → conflict → rising_action → twist → ending`)**, mỗi cảnh giữ **đúng 1 ảnh tĩnh chủ chốt (`still_id`)** chia thành **1–3 cú máy Ken Burns** (hoặc I2V cho Drama), đồng bộ thời lượng khớp tuyệt đối với giọng đọc thật, xuất phụ đề karaoke ASS nổi bật từng từ và trộn nhạc nền tự động ducking.
+
+| Định dạng (`kind`) | Đầu vào | Hình ảnh | Giọng đọc & Chuyển động |
 | --- | --- | --- | --- |
-| `drama` | **default:** user names people/events, told in viral humiliation→reveal→karma shape; **custom:** prompt is a different story from scratch | Character Bible faces | dialogue or narrator; I2V when keyed, else punch-in Ken Burns |
-| `news` | article URL or brief | article photos, then Wikimedia — **ảnh ghép** | narrator + Ken Burns |
-| `knowledge` | “thuyết minh về …”, wiki topic, or GitHub URL | editorial stills per beat — **ảnh ghép** | narrator (script first) + Ken Burns |
+| **`drama`** | Kịch bản hoặc ý tưởng (`default`: mô-típ viral lật mặt → quả báo; `custom`: cốt truyện tự do) | **Character Bible** khóa khuôn mặt, trang phục, bối cảnh & đạo cụ xuyên suốt cảnh | Thoại nhân vật / người kể; **I2V** (Muse / Grok / WaveSpeed / HF) khi bật, fallback Ken Burns |
+| **`news`** | URL bài báo hoặc bản tin tóm tắt | **Ảnh ghép biên tập (Editorial Collage)** từ ảnh bài báo & Wikimedia — không diễn viên hóa | Người dẫn tin + Ken Burns mượt (`wide`/`medium`, không `close_up`) |
+| **`knowledge`** | Chủ đề (`"thuyết minh về ..."`), Wikipedia hoặc **GitHub README URL** | **Ảnh ghép tư liệu** theo từng nhịp kiến thức | Soạn kịch bản 5 nhịp (ChatGPT / LLM / Wiki) trước khi dựng ảnh + Ken Burns |
 
-Legacy `kind=brief` aliases to `news`.
+> Legacy `kind=brief` tự động ánh xạ sang `news`. Không dùng Pexels; không fork các repo tạo video rác.
 
-## Demo
+---
 
-Both clips are real CLI renders (`kind=knowledge`, `--language vi`). Click the poster or the video.
+## Demo thực tế
+
+Hai video dưới đây được render trực tiếp bằng pipeline thật (`kind=knowledge`, `--language vi`, `1080×1920 @ 30fps`):
 
 <table>
   <tr>
     <td align="center" width="50%">
-      <p><b>Lịch sử</b> — Lý Thường Kiệt</p>
+      <p><b>Lịch sử</b> — Lý Thường Kiệt (~97s)</p>
       <a href="docs/demo/knowledge-history.mp4">
-        <img src="docs/demo/knowledge-history.jpg" width="270" alt="Lý Thường Kiệt short" />
+        <img src="docs/demo/knowledge-history.jpg" width="260" alt="Lý Thường Kiệt short" />
       </a>
       <br />
-      <video src="docs/demo/knowledge-history.mp4" width="270" controls playsinline></video>
+      <video src="docs/demo/knowledge-history.mp4" width="260" controls playsinline></video>
     </td>
     <td align="center" width="50%">
-      <p><b>How-to</b> — mattpocock/skills</p>
+      <p><b>Tech / How-to</b> — mattpocock/skills (~106s)</p>
       <a href="docs/demo/knowledge-skills.mp4">
-        <img src="docs/demo/knowledge-skills.jpg" width="270" alt="Agent skills short" />
+        <img src="docs/demo/knowledge-skills.jpg" width="260" alt="Agent skills short" />
       </a>
       <br />
-      <video src="docs/demo/knowledge-skills.mp4" width="270" controls playsinline></video>
+      <video src="docs/demo/knowledge-skills.mp4" width="260" controls playsinline></video>
     </td>
   </tr>
 </table>
 
-If the player is empty on GitHub, open the files:
+Nếu trình duyệt trên GitHub không phát trực tiếp, mở file: [knowledge-history.mp4](docs/demo/knowledge-history.mp4) · [knowledge-skills.mp4](docs/demo/knowledge-skills.mp4).
 
-- [docs/demo/knowledge-history.mp4](docs/demo/knowledge-history.mp4) (~97s)
-- [docs/demo/knowledge-skills.mp4](docs/demo/knowledge-skills.mp4) (~106s)
+---
+
+## Tính năng nổi bật
+
+- **Viral Retention Engine & Chấm điểm 0–100:** Đánh giá kịch bản trực tiếp trên 5 trục (*Hook 0–3s*, *Khoảng trống tò mò & Twist*, *Nhịp nói & Thời lượng*, *Giá trị & Kết đọng*, *Độ giàu hình ảnh*), đi kèm **8 công thức Viral 1 bấm**, **Tối ưu Viral (AI)** và **4 phong cách phụ đề karaoke** xem trước 9:16 trực tiếp.
+- **Dịch ngược Video mẫu (Shot-by-Shot Blueprints):** Tải lên bất kỳ video tham chiếu nào (MP4/MOV/WebM/MKV ≤ 120MB) → FFmpeg + Pillow + VLM tùy chọn (`REA_VLM_*` / Gemini / OpenAI) bóc từng shot, nhịp cắt, góc máy, bảng màu và xuất bản vẽ **`VIDEO.md`** để áp dụng nhịp & cấu trúc cho video mới *(không sao chép khuôn mặt hay footage gốc)*.
+- **Duyệt & chỉnh sửa sâu từng cảnh (`/watch/{id}`):** Hỗ trợ chế độ **Tạm dừng sau Ảnh + Lời** để biên tập từng beat 5 phần, sửa lời thoại, đổi ảnh từng cảnh (tạo lại từ Grok / ChatGPT / Web hoặc tải ảnh từ máy), tinh chỉnh camera/motion rồi bấm **Xuất MP4**.
+- **Hệ sinh thái AI Agent & Local Provider Hubs (`/account`):** Mọi người dùng đã đăng nhập có thể kết nối **ChatGPT Web**, **Muse Hub**, **Grok Hub** và **ElevenLabs** ngay trên giao diện Tài khoản, hoặc cấu hình API key chuẩn HTTP (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `XAI_API_KEY`, `WAVESPEED_API_KEY`, `HF_TOKEN`).
+- **Tài khoản, Billing & Hỗ trợ hoàn chỉnh:** Đăng ký/đăng nhập (scrypt + HS256 JWT + rotating refresh), **Google OAuth**, hệ thống **Credit / Gói cước + VietQR + Webhook SePay tự động kích hoạt**, **Trung tâm Hỗ trợ (Ticket + Email SMTP)** và **Admin Console (`/admin`)** với 2 giao diện **Khối thô (`brutal`)** / **Gối mềm (`soft`)**.
+- **Kiến trúc Hybrid linh hoạt:** Hỗ trợ **SQLite local**, **PostgreSQL**, **Cloudflare D1 (Worker REST + JWT)** và triển khai backend tập trung trên **AWS EC2**. Video MP4 luôn được quản lý gọn gàng kèm công cụ dọn file tạm & nén lưu trữ.
+
+---
+
+## Kiến trúc & Pipeline
+
+```text
+Input (Drama / News URL / Knowledge / GitHub / Video Mẫu)
+  │
+  ├─► [1] Analyze ──► Character Bible (passport) + 5 Beats (hook → conflict → rising → twist → ending)
+  ├─► [2] Plan    ──► Storyboard (1 still_id / scene, 1–3 shots sharing still_id) + Blueprint Lenses
+  ├─► [3] Refs    ──► Passport tham chiếu khuôn mặt / bối cảnh / đạo cụ (Drama)
+  ├─► [4] Stills  ──► Ảnh 9:16 theo từng cảnh (song song với TTS)
+  ├─► [5] TTS     ──► Giọng đọc thật (ElevenLabs / Edge-TTS) + Rescale thời lượng khớp audio
+  ├─► [6] Caption ──► Phụ đề Karaoke ASS từng từ (Edge-TTS word stamps / faster-whisper)
+  └─► [7] Render  ──► I2V (Drama nếu bật) hoặc FFmpeg Ken Burns + BGM Sidechain Duck ──► 1080×1920 MP4
+```
+
+```mermaid
+flowchart LR
+  FE["Web Studio (Cloudflare Pages / Vite)\nVITE_API_BASE_URL"] -->|HTTPS REST + JWT + Media Token| BE["Backend API + FFmpeg Engine\n(AWS EC2 / Local PC :8765)"]
+  BE -->|Metadata, Auth, Billing, Templates| DB["Cloudflare D1 Worker / SQLite / PostgreSQL"]
+  BE -->|Stills, Audio, Karaoke ASS, MP4| DISK["Local / EBS Volume (data/jobs/)"]
+```
+
+---
+
+## Chạy Local (Windows / Linux)
+
+### 1. Cài đặt Backend (`apps/api`)
 
 ```powershell
-# History topic (Wikipedia + ChatGPT VO)
-.\.venv\Scripts\python.exe -m omaishort "thuyết minh về Lý Thường Kiệt" --kind knowledge --language vi
+git clone https://github.com/minhduy6868/omaishort---short-video-creation.git
+cd omaishort---short-video-creation
+copy .env.example .env
 
-# GitHub README (facts from the repo, not a video-factory template)
-.\.venv\Scripts\python.exe -m omaishort "https://github.com/mattpocock/skills" --kind knowledge --language vi
-```
-
-## Pipeline
-
-```
-kind=drama|news|knowledge
-  → analyze (bible + five beats)
-  → plan (1 still / scene, 1–3 Ken Burns shots)
-  → refs → stills → tts → rescale to real audio
-  → karaoke ASS + optional BGM duck
-  → I2V when keyed, else Ken Burns → 1080×1920 MP4
-```
-
-Beats are always `hook → conflict → rising_action → twist → ending`. News maps those to headline / obstacle / unfold / turn / outcome. Knowledge maps them to claim / proof / context / misconception / remember.
-
-A scene is **one still**, not one image per sentence. Drama may I2V that still. News/knowledge Ken Burns only — never labeled as I2V.
-
-## Layout
-
-| Path | Role |
-| --- | --- |
-| `apps/api` | FastAPI + engine + CLI |
-| `apps/web` | Vite studio (paste → poll stages → download MP4) |
-| `apps/remotion` | reads `timeline.json` only; FFmpeg is the renderer |
-| `packages/schema` | Pydantic + JSON Schema |
-| `prompts/` | analyzer / planner / knowledge script / stills |
-| `samples/` | drama, news, knowledge pastes |
-| `docs/demo/` | illustration MP4s for this README |
-| `tests/` | pytest |
-| `.cursor/skills` | agent skills |
-| `.cursor/rules` | pipeline + quality bar |
-
-Job files live in `data/jobs/` (gitignored). Do not commit `.env`, venv, or generated MP4s.
-
-## Setup (Windows)
-
-```powershell
-cd D:\tool\lonton\omaishort\apps\api
+cd apps\api
 python -m venv .venv
 .\.venv\Scripts\activate
 pip install -r requirements.txt -r requirements-dev.txt
 python -m playwright install chromium
 ```
 
+### 2. Chạy Backend + Frontend Studio
+
+Mở terminal 1 — chạy FastAPI (`:8765`):
+
 ```powershell
-cd D:\tool\lonton\omaishort\apps\web
+cd apps\api
+.\.venv\Scripts\python.exe run.py
+```
+
+Mở terminal 2 — chạy Vite Studio (`:5173`, tự proxy sang `:8765`):
+
+```powershell
+cd apps\web
 npm install
 npm run dev
 ```
 
+Truy cập **http://127.0.0.1:5173** (Landing: `/vi`, Studio: `/work`). Tài khoản đầu tiên đăng ký tự động nhận quyền **`operator`** (Admin); các tài khoản sau nhận quyền **`creator`** kèm gói dùng thử miễn phí.
+
+### 3. Đóng gói Desktop Windows Portable (1 click, không cần cài Python)
+
 ```powershell
-cd D:\tool\lonton\omaishort\apps\api
-python run.py
+cd apps\web && npm run build
+cd ..\..
+.\apps\desktop\omaishort.ps1          # Chạy dạng cửa sổ desktop tại http://127.0.0.1:8765
+# Hoặc build gói .zip phân phối:
+.\scripts\build_portable_windows.ps1
 ```
 
-Copy `.env.example` to `.env`. Studio: `http://127.0.0.1:5173` (proxy → API `:8765`).
+---
 
-### Desktop app
+## Triển khai Backend lên AWS EC2 & Gắn API
 
-The engine stays on this PC (FFmpeg, voice, MP4). One window serves the built studio and the API on `http://127.0.0.1:8765`. Accounts and job rows are stored in Cloudflare D1 (`D1_WORKER_URL` in `.env`).
+`omaishort` hỗ trợ đầy đủ 2 mô hình triển khai EC2 với bộ script dựng sẵn trong [`deploy/ec2/`](deploy/ec2/):
 
-```powershell
-cd D:\tool\lonton\omaishort\apps\web
-npm run build
-cd D:\tool\lonton\omaishort
-.\apps\desktop\omaishort.ps1
+- **Mô hình A (Khuyên dùng — Tách FE & BE):** Frontend chạy miễn phí trên **Cloudflare Pages** (`omaishort.pages.dev` / `omaishort.com`), gọi API Backend & FFmpeg render trên **AWS EC2** (`https://api.yourdomain.com` hoặc `http://<EC2_PUBLIC_IP>:8765`).
+- **Mô hình B (All-in-One trên 1 máy EC2):** EC2 phục vụ đồng thời cả Frontend tĩnh (`apps/web/dist`) lẫn Backend FastAPI trên cùng một domain (đặt `SERVE_WEB_DIST=1` trong `.env`).
+
+### Bước 1: Chuẩn bị EC2 Instance
+
+- **Khuyến nghị cấu hình:** Ubuntu `22.04` / `24.04 LTS`, tối thiểu `t3.medium` (2 vCPU, 4 GB RAM, 30+ GB EBS gp3) để FFmpeg & Whisper chạy mượt.
+- **Security Group (Inbound Rules):**
+  - `22` (SSH — giới hạn IP của bạn)
+  - `80` (HTTP — Nginx & Certbot)
+  - `443` (HTTPS — Nginx)
+  - `8765` *(chỉ mở nếu bạn test trực tiếp qua `http://<EC2_IP>:8765` mà chưa dùng Nginx)*
+
+### Bước 2: Cài đặt tự động trên EC2 (Systemd + Nginx)
+
+SSH vào EC2 và chạy:
+
+```bash
+git clone https://github.com/minhduy6868/omaishort---short-video-creation.git ~/omaishort
+cd ~/omaishort
+chmod +x deploy/ec2/setup_ec2.sh
+sudo bash deploy/ec2/setup_ec2.sh
 ```
 
-### Cloudflare Pages
+Script tự động cài Python, FFmpeg, font tiếng Việt (`fonts-noto-core`, `fonts-dejavu-core`), Nginx, tạo `.env` mẫu, đăng ký dịch vụ `omaishort-api.service` và kiểm tra `/health`.
 
-GitHub Actions `cd-pages` publishes the landing page in `apps/landing` to Pages project `omaishort` when `main` moves. Add repository secrets `CLOUDFLARE_API_TOKEN` (Pages Edit) and `CLOUDFLARE_ACCOUNT_ID`. The page introduces the tool and links the Windows download. Rendering stays in the desktop app.
+> **Nếu muốn chạy bằng Docker trên EC2:**
+> ```bash
+> cp .env.example .env   # Chỉnh sửa các biến bên dưới
+> docker compose -f deploy/ec2/docker-compose.yml up -d --build
+> ```
 
-### ChatGPT for knowledge VO
+### Bước 3: Cấu hình `.env` trên EC2 để gắn API an toàn
 
-Knowledge topics and GitHub READMEs ask ChatGPT to write `script.json` **before** stills. First login (headed Chrome, once):
+Mở `~/omaishort/.env` trên EC2 và thiết lập:
 
-```powershell
-cd D:\tool\lonton\omaishort\apps\api
-.\.venv\Scripts\python.exe -m omaishort --chatgpt-login
+```env
+# --- Mạng & CORS cho Frontend (Cloudflare Pages / Domain) ---
+API_HOST=127.0.0.1                  # Dùng 0.0.0.0 nếu chạy Docker hoặc không qua Nginx
+API_PORT=8765
+PUBLIC_WEB_ORIGIN=https://omaishort.pages.dev
+CORS_ORIGINS=https://omaishort.pages.dev,https://omaishort.com
+
+# Khi FE (Cloudflare Pages) và BE (EC2 HTTPS) khác domain:
+AUTH_COOKIE_SECURE=1
+AUTH_COOKIE_SAMESITE=none
+# (Nếu test tạm bằng HTTP IP http://<EC2_IP>:8765 thì để AUTH_COOKIE_SECURE=0 và AUTH_COOKIE_SAMESITE=lax;
+#  frontend đã tự hỗ trợ Bearer JWT + ?token= cho <video>/<img>/Tải MP4!)
+
+# --- Database (chọn 1 trong 3) ---
+# 1) SQLite ngay trên ổ EBS của EC2 (mặc định, nhanh nhất):
+DATABASE_URL=sqlite:////home/ubuntu/omaishort/data/omaishort.db
+# 2) Hoặc đồng bộ tài khoản/billing qua Cloudflare D1 Worker:
+# CLOUD_API_URL=https://omaishort-db.<subdomain>.workers.dev
+# 3) Hoặc PostgreSQL / RDS:
+# DATABASE_URL=postgresql://user:pass@host:5432/omaishort
+
+# --- AI Providers (điền key bạn có) ---
+OPENAI_API_KEY=
+GEMINI_API_KEY=
+XAI_API_KEY=
+ELEVENLABS_API_KEY=
+
+# --- Google OAuth & SePay Webhook (tùy chọn) ---
+# GOOGLE_CLIENT_ID=
+# GOOGLE_CLIENT_SECRET=
+# GOOGLE_REDIRECT_URI=https://api.yourdomain.com/auth/google/callback
+# SEPAY_ENABLED=1
+# SEPAY_WEBHOOK_SECRET=
 ```
 
-Session is stored under `data/chatgpt-web/profile` (gitignored). Later jobs stay **headless** and reuse **one ChatGPT thread per day** (`data/chatgpt-web/daily.json`). Wiki / README notes are the fallback if ChatGPT is off.
+Sau khi sửa `.env`, khởi động lại dịch vụ và gắn SSL miễn phí (nếu dùng domain):
 
-Gemini / similar image sites: do not scrape the Gemini UI the same way. Still images use HTTP adapters — Pollinations (no key), then Gemini API if `GEMINI_API_KEY` is set, then xAI Grok if `XAI_API_KEY` is set, then OpenAI images. The login-once Playwright pattern is for ChatGPT **text**, not image carousels.
+```bash
+sudo systemctl restart omaishort-api
+sudo systemctl status omaishort-api
 
-Optional: set `OPENAI_BASE_URL` + `OPENAI_API_KEY` for an OpenAI-compatible HTTP model (used after ChatGPT web).
+# Gắn HTTPS với Let's Encrypt (khuyên dùng cho Google OAuth, SePay & Cookie Secure):
+sudo apt-get install -y certbot python3-certbot-nginx
+sudo nano /etc/nginx/sites-available/omaishort   # Đổi server_name thành api.yourdomain.com
+sudo certbot --nginx -d api.yourdomain.com
+```
 
-### Full stack (drama I2V)
+### Bước 4: Gắn URL Backend EC2 vào Frontend
 
-Keys live in the repo-root `.env`. **Restart the API** after editing them. Studio chips (and `GET /providers`) show which adapters are live. For Grok motion, `drama_motion` must read `grok`.
+Chọn 1 trong 3 cách (tùy nơi bạn chạy Frontend):
 
-| Need | Env / action |
-| --- | --- |
-| Grok stills + I2V | `XAI_API_KEY` from [console.x.ai](https://console.x.ai) — not grok.com |
-| Gemini stills | `GEMINI_API_KEY` |
-| Prefer Grok-only motion | `HF_I2V_ENABLED=0` (skip ZeroGPU queue) |
-| HF I2V fallback | `HF_TOKEN` |
-| WaveSpeed I2V | `WAVESPEED_API_KEY` |
-| Pollinations I2V | `POLLINATIONS_KEY` |
-| Knowledge VO | `python -m omaishort --chatgpt-login` once |
-| Cloudflare D1 | `D1_WORKER_URL` and `D1_WORKER_KEY` in `.env` |
-| Studio | API `:8765` + Vite `:5173` → register/login → **Make drama short** |
+1. **Cloudflare Pages tự động qua GitHub Actions (`.github/workflows/cd-pages.yml`):**
+   - Vào GitHub Repo → **Settings → Secrets and variables → Actions → Variables** → tạo biến:
+     - `VITE_API_BASE_URL` = `https://api.yourdomain.com` *(hoặc `http://<EC2_PUBLIC_IP>:8765`)*
+   - Push lên `main` hoặc chạy lại workflow **cd-pages** — bản build web sẽ tự động gọi toàn bộ API, ảnh still, `<video>` và `Tải MP4` về EC2 của bạn.
+2. **Build thủ công hoặc Dev local trỏ thẳng tới EC2:**
+   ```powershell
+   # Build production trỏ tới EC2:
+   cd apps\web
+   $env:VITE_API_BASE_URL="https://api.yourdomain.com"
+   npm run build
 
-News/knowledge stay Ken Burns collage. Do not scrape grok.com / Flow.
+   # Hoặc chạy Vite dev local nhưng dùng BE trên EC2:
+   $env:VITE_API_PROXY_TARGET="https://api.yourdomain.com"
+   npm run dev
+   ```
+3. **All-in-One trên chính EC2 (không cần Cloudflare Pages):**
+   ```bash
+   cd ~/omaishort/apps/web && npm ci && npm run build
+   echo "SERVE_WEB_DIST=1" >> ~/omaishort/.env
+   sudo systemctl restart omaishort-api
+   ```
+   Truy cập thẳng `https://yourdomain.com` (hoặc `http://<EC2_PUBLIC_IP>`).
 
-## Commands
+### Kiểm tra nhanh sau khi gắn EC2
 
-Run from `apps\api`. Do **not** copy a leading `>` from docs — PowerShell treats that as a command.
+```bash
+curl -i https://api.yourdomain.com/health
+# => {"status":"ok"}
+
+curl -i -H "Origin: https://omaishort.pages.dev" https://api.yourdomain.com/site/theme
+# => HTTP 200 kèm header Access-Control-Allow-Origin: https://omaishort.pages.dev
+```
+
+---
+
+## CLI & API nhanh
+
+### Chạy CLI (từ thư mục `apps/api`)
 
 ```powershell
-cd D:\tool\lonton\omaishort\apps\api
-
-# Drama
+# Drama (từ file kịch bản mẫu)
 .\.venv\Scripts\python.exe -m omaishort ..\..\samples\confession-60s.md --voice en-female-us --shape custom
 
-# Drama — viral shape from people + events (not a confession script)
-.\.venv\Scripts\python.exe -m omaishort "A hotel cleaner. An arrogant guest laughs at her in the lobby." --kind drama --mode idea --shape default --voice en-female-us
+# Drama (từ ý tưởng theo mô-típ viral)
+.\.venv\Scripts\python.exe -m omaishort "Một nhân viên mới bị quản lý sỉ nhục giữa sảnh công ty." --kind drama --mode idea --shape default --language vi
 
-# Knowledge — topic
+# Knowledge (chủ đề hoặc GitHub README)
 .\.venv\Scripts\python.exe -m omaishort "thuyết minh về Lý Thường Kiệt" --kind knowledge --language vi
-
-# Extra writing notes for ChatGPT (tone / emphasis)
-.\.venv\Scripts\python.exe -m omaishort "thuyết minh về Lý Thường Kiệt" --kind knowledge --language vi --script-brief "giọng tài liệu, nhấn trận Khâm Ung Liêm, đừng kể gia phả"
-
-# Knowledge — GitHub README
 .\.venv\Scripts\python.exe -m omaishort "https://github.com/mattpocock/skills" --kind knowledge --language vi
 
-# News — article URL
+# News (URL bài báo)
 .\.venv\Scripts\python.exe -m omaishort "https://vnexpress.net/..." --kind news --language vi
 
-# Sample pastes
-.\.venv\Scripts\python.exe -m omaishort ..\..\samples\knowledge-topic.md --kind knowledge --language vi
-.\.venv\Scripts\python.exe -m omaishort ..\..\samples\brief-60s.md --kind knowledge --language vi
+# Dịch ngược video mẫu thành blueprint VIDEO.md
+.\.venv\Scripts\python.exe -m omaishort --reverse path\to\reference.mp4 --language vi
 ```
 
-Output: `data/jobs/dryrun-<id>/render/short.mp4`. `script.json` should show `"provider": "chatgpt-web"` when ChatGPT wrote the VO.
+### Thứ tự ưu tiên AI Providers
 
-Skip slow I2V queues for a Ken Burns-only dry-run:
-
-```powershell
-$env:HF_I2V_ENABLED = "0"
-$env:POLLINATIONS_VIDEO_ENABLED = "0"
-$env:WAVESPEED_ENABLED = "0"
-```
-
-## API
-
-Auth (studio): `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `GET /auth/me`
-
-Jobs: `POST /jobs` · `GET /jobs` · `GET /jobs/{id}` · artifacts · download — **Bearer or `omaishort_at` cookie**. CLI jobs skip HTTP auth.
-
-Attachments: `POST /attachments?kind=face|location|prop|editorial|logo|script`
-
-Public: `GET /health` · `GET /providers` · `GET /voices`. `/files` is authenticated. Jobs/users live in **Cloudflare D1**. See [docs/AUTH.md](docs/AUTH.md).
-
-Stages: `analyze → plan → refs → stills → tts → captions → render`
-
-## Providers
-
-| Stage | Order |
+| Giai đoạn | Chuỗi ưu tiên (tự fallback, không crash khi thiếu key) |
 | --- | --- |
-| Script (knowledge) | ChatGPT web → OpenAI-compatible HTTP → wiki / README notes |
-| Image | Pollinations → Gemini API (`GEMINI_API_KEY`) → xAI Grok (`XAI_API_KEY`) → OpenAI images → placeholder |
-| Motion | **Drama:** Grok Imagine (`XAI_API_KEY`) → HF Spaces (`HF_TOKEN`) → WaveSpeed Wan (`WAVESPEED_API_KEY`) → Pollinations Wan (`POLLINATIONS_KEY`) → Ken Burns. **News/knowledge:** Ken Burns only |
-| TTS | ElevenLabs → edge-tts → silence |
+| **Kịch bản (LLM)** | ChatGPT Web → OpenAI-compatible HTTP (`OPENAI_API_KEY` / Ollama) → Wiki / README / Local fallback |
+| **Ảnh tĩnh (Stills)** | Pollinations (miễn phí) → Gemini API (`GEMINI_API_KEY`) → xAI Grok (`XAI_API_KEY`) → OpenAI Images → Placeholder |
+| **Chuyển động (Motion)** | **Drama:** Muse Hub → Grok Hub → Grok API → HF Spaces → WaveSpeed Wan → Pollinations Wan → Ken Burns. **News / Knowledge:** Ken Burns only |
+| **Giọng đọc (TTS)** | ElevenLabs (`ELEVENLABS_API_KEY` / Hub) → Microsoft Edge-TTS (miễn phí, hỗ trợ chuẩn `vi`/`en`) |
+| **Dịch ngược VLM** | `REA_VLM_*` → Gemini Vision (`GEMINI_VISION_MODEL`) → OpenAI Vision → FFmpeg + Pillow forensics |
 
-Planner never imports a vendor SDK. Do not use Pexels. Do not fork MoneyPrinter / OpenMontage / HyperFrames into this tree.
+### Nhóm API chính
 
-## Tests
+- **Health & Public:** `GET /health` · `GET /providers` · `GET /voices` · `GET /site/theme` · `GET /scripts/presets`
+- **Auth & OAuth:** `POST /auth/register` · `/auth/login` · `/auth/refresh` · `/auth/logout` · `GET /auth/me` · `/auth/google/*` · `/auth/forgot-password` · `/auth/reset-password`
+- **Jobs & Editor:** `POST /jobs` · `GET /jobs` · `GET/PATCH/DELETE /jobs/{id}` · `/jobs/{id}/structure` · `/jobs/{id}/scenes/{idx}` · `/pause` · `/resume` · `/rerender` · `/download`
+- **Viral & Reverse:** `POST /scripts/draft` · `/scripts/rewrite` · `/scripts/viral-score` · `/scripts/viral-boost` · `POST /templates/reverse` · `GET/DELETE /templates`
+- **Billing, Support & Admin:** `/billing/*` · `/billing/webhooks/sepay` · `/support/*` · `/admin/*` · `/storage/videos`
+
+---
+
+## Cấu trúc dự án
+
+| Thư mục | Vai trò |
+| --- | --- |
+| `apps/api/` | Backend FastAPI, pipeline dựng video 7 bước, CLI, auth/billing/support |
+| `apps/web/` | React 19 + Vite Studio & Landing Page đa ngôn ngữ (`vi`/`en`/`ja`) |
+| `apps/cloud/` | Cloudflare Worker REST + JWT API và schema Cloudflare D1 |
+| `apps/desktop/` | Launcher cửa sổ desktop Windows (phục vụ chung FE + BE) |
+| `apps/remotion/` | Remotion preview reader (đọc `timeline.json`, không thay thế FFmpeg) |
+| `deploy/ec2/` | Script setup EC2 Ubuntu, `systemd`, `nginx`, `Dockerfile` & `docker-compose.yml` |
+| `packages/schema/` | Pydantic models & hợp đồng JSON Schema dùng chung |
+| `prompts/` | System prompts cho Story Analyzer, Scene Planner, News & Knowledge |
+| `scripts/` | Build Windows portable, deploy Cloudflare Worker, sync agent skills |
+| `tests/` | Bộ test tự động `pytest` (engine, API, cloud mode, billing, Playwright E2E) |
+
+---
+
+## Kiểm thử
 
 ```powershell
-cd D:\tool\lonton\omaishort
+# 1. Backend + Engine + E2E tests
 .\apps\api\.venv\Scripts\python.exe -m pytest -q
-cd apps\web
-npx tsc --noEmit
+
+# 2. Cloudflare Worker D1 tests
+node --test apps\cloud\test_worker.mjs
+
+# 3. Frontend TypeScript & production bundle check
+cd apps\web && npm run build
 ```
 
-## Docs
+---
 
-- Product: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
-- Auth + attachments: [docs/AUTH.md](docs/AUTH.md)
-- Research notes: [docs/RESEARCH.md](docs/RESEARCH.md)
-- Roadmap: [docs/ROADMAP.md](docs/ROADMAP.md)
-- Agent entry: [AGENTS.md](AGENTS.md)
+## Tài liệu chi tiết
+
+- Hợp đồng sản phẩm: [docs/REQUIREMENTS.md](docs/REQUIREMENTS.md)
+- Xác thực, Google OAuth & đính kèm: [docs/AUTH.md](docs/AUTH.md)
+- Gói cước, VietQR & SePay Webhook: [docs/BILLING.md](docs/BILLING.md)
+- Hướng dẫn bàn giao & vận hành: [docs/HANDOVER.md](docs/HANDOVER.md)
+- Ghi chú nghiên cứu & lộ trình: [docs/RESEARCH.md](docs/RESEARCH.md) · [docs/ROADMAP.md](docs/ROADMAP.md)
+- Quy ước cho AI coding agents: [AGENTS.md](AGENTS.md)

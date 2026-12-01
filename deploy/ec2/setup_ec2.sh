@@ -66,10 +66,9 @@ systemctl daemon-reload
 systemctl enable omaishort-api
 systemctl restart omaishort-api
 
-echo "==> [5/6] Installing Nginx reverse proxy config..."
-cp "${APP_DIR}/deploy/ec2/nginx-omaishort.conf" /etc/nginx/sites-available/omaishort
-ln -sf /etc/nginx/sites-available/omaishort /etc/nginx/sites-enabled/omaishort
-rm -f /etc/nginx/sites-enabled/default
+echo "==> [5/6] Installing Nginx reverse proxy config (non-destructive for shared EC2)..."
+cp "${APP_DIR}/deploy/ec2/nginx-omaishort.conf" /etc/nginx/sites-available/omaishort.ourvibe.tech
+ln -sf /etc/nginx/sites-available/omaishort.ourvibe.tech /etc/nginx/sites-enabled/omaishort.ourvibe.tech
 nginx -t
 systemctl reload nginx
 

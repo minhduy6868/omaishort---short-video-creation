@@ -3,6 +3,7 @@ import {
   aiRewriteJobStructure,
   dataFileUrl,
   fillJobStills,
+  mediaUrl,
   patchJobBible,
   patchJobMeta,
   patchJobScene,
@@ -434,7 +435,10 @@ export function JobPage({ id }: { id: string }) {
   const mp4Ready = job?.status === "done" && (job.storage ? Boolean(job.storage.mp4_ready) : true);
   const remoteOnlyMp4 = job?.status === "done" && job.storage !== undefined && !job.storage.mp4_ready;
   const videoSrc = mp4Ready
-    ? `${dataFileUrl(job?.artifacts?.mp4) ?? `/jobs/${id}/download`}?v=${stillVersion}`
+    ? (() => {
+        const base = dataFileUrl(job?.artifacts?.mp4) ?? mediaUrl(`/jobs/${encodeURIComponent(id)}/download`);
+        return `${base}${base.includes("?") ? "&" : "?"}v=${stillVersion}`;
+      })()
     : null;
   const poster = stills.find((scene) => scene.src)?.src ?? undefined;
   const rawKind = job?.storyboard?.kind || (typeof job?.input?.kind === "string" ? job.input.kind : "drama");

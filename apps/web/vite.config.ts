@@ -76,28 +76,38 @@ export default defineConfig({
   server: {
     port: 5173,
     host: "127.0.0.1",
-    proxy: {
-      "/jobs": "http://127.0.0.1:8765",
-      "/health": "http://127.0.0.1:8765",
-      "/files": "http://127.0.0.1:8765",
-      "/voices": "http://127.0.0.1:8765",
-      "/site": "http://127.0.0.1:8765",
-      "/providers": "http://127.0.0.1:8765",
-      "/auth": "http://127.0.0.1:8765",
-      "/attachments": "http://127.0.0.1:8765",
-      // SPA route is exactly /admin; API lives under /admin/...
-      "/admin": {
-        target: "http://127.0.0.1:8765",
-        bypass(req) {
-          const path = (req.url ?? "").split("?")[0];
-          if (path === "/admin") return "/admin";
+    proxy: (() => {
+      const target = (process.env.VITE_API_PROXY_TARGET || "http://127.0.0.1:8765").replace(/\/+$/, "");
+      return {
+        "/jobs": target,
+        "/health": target,
+        "/files": target,
+        "/voices": target,
+        "/site": target,
+        "/providers": target,
+        "/auth": target,
+        "/attachments": target,
+        // SPA route is exactly /admin; API lives under /admin/...
+        "/admin": {
+          target,
+          bypass(req) {
+            const p = (req.url ?? "").split("?")[0];
+            if (p === "/admin") return "/admin";
+          },
         },
-      },
-      "/billing": "http://127.0.0.1:8765",
-      "/support": "http://127.0.0.1:8765",
-      "/storage": "http://127.0.0.1:8765",
-      "/templates": "http://127.0.0.1:8765",
-      "/scripts": "http://127.0.0.1:8765",
-    },
+        "/billing": target,
+        // SPA route is exactly /support; API lives under /support/...
+        "/support": {
+          target,
+          bypass(req) {
+            const p = (req.url ?? "").split("?")[0];
+            if (p === "/support") return "/support";
+          },
+        },
+        "/storage": target,
+        "/templates": target,
+        "/scripts": target,
+      };
+    })(),
   },
 });

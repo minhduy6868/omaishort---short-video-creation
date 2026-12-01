@@ -17,6 +17,8 @@ jobs:
           cache-dependency-path: apps/web/package-lock.json
       - name: Build web
         working-directory: apps/web
+        env:
+          VITE_API_BASE_URL: ${{ vars.VITE_API_BASE_URL }}
         run: |
           npm ci
           npm run build

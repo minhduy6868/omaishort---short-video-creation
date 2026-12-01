@@ -39,6 +39,7 @@ _UI_PAGES = (
     "/knowledge",
     "/account",
     "/admin",
+    "/support",
     "/privacy",
     "/policy",
     "/terms",

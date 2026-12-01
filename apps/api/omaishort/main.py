@@ -24,6 +24,7 @@ from omaishort.auth import (
     CurrentUser,
     ForgotPasswordBody,
     LoginBody,
+    MediaUser,
     RefreshBody,
     RegisterBody,
     ResetPasswordBody,
@@ -91,7 +92,7 @@ async def _credits_exhausted_handler(_request: Request, exc: CreditsExhausted) -
     return credits_exhausted_response(exc)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=["http://127.0.0.1:5173", "http://localhost:5173"],
+    allow_origins=config.cors_origins_list(),
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -1323,7 +1324,7 @@ def list_artifacts(job_id: str, user: CurrentUser) -> dict:
 
 
 @app.get("/jobs/{job_id}/download")
-def download_mp4(job_id: str, user: CurrentUser) -> FileResponse:
+def download_mp4(job_id: str, user: MediaUser) -> FileResponse:
     row = require_job(job_id, user)
     mp4 = db.artifacts_of(row).get("mp4")
     if not mp4:
@@ -1344,7 +1345,7 @@ def download_mp4(job_id: str, user: CurrentUser) -> FileResponse:
 
 
 @app.get("/files/{path:path}")
-def read_data_file(path: str, user: CurrentUser) -> FileResponse:
+def read_data_file(path: str, user: MediaUser) -> FileResponse:
     dest = resolve_public_file(path, user)
     return FileResponse(dest)
 
@@ -1446,3 +1447,10 @@ def delete_video_template(template_id: str, user: CurrentUser) -> None:
     removed_cloud = cloud_client.templates_delete(template_id) if cloud_client.cloud_mode_enabled() else False
     if not removed_local and not removed_cloud:
         raise HTTPException(status_code=404, detail="template not found")
+
+
+if config.SERVE_WEB_DIST:
+    from omaishort.desktop import WEB_DIST, attach_studio
+
+    if (WEB_DIST / "index.html").is_file():
+        attach_studio(app, WEB_DIST)

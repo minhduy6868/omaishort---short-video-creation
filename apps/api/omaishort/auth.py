@@ -18,12 +18,13 @@ import urllib.parse
 from datetime import datetime, timedelta, timezone
 from typing import Annotated, Any
 
-from fastapi import Cookie, Depends, Header, HTTPException, Response, status
+from fastapi import Cookie, Depends, Header, HTTPException, Query, Response, status
 from pydantic import BaseModel, Field
 
 from omaishort import config, db
 from omaishort.config import (
     AUTH_ACCESS_TTL_SEC,
+    AUTH_COOKIE_SAMESITE,
     AUTH_COOKIE_SECURE,
     AUTH_REFRESH_TTL_SEC,
     AUTH_SECRET,
@@ -239,13 +240,21 @@ def new_refresh_token() -> str:
     return secrets.token_urlsafe(32)
 
 
+def _cookie_samesite() -> str:
+    # Browsers reject SameSite=None without Secure; fall back to lax on plain HTTP.
+    if AUTH_COOKIE_SAMESITE == "none" and not AUTH_COOKIE_SECURE:
+        return "lax"
+    return AUTH_COOKIE_SAMESITE
+
+
 def set_auth_cookies(response: Response, access: str, refresh: str) -> None:
+    samesite = _cookie_samesite()
     response.set_cookie(
         ACCESS_COOKIE,
         access,
         max_age=AUTH_ACCESS_TTL_SEC,
         httponly=True,
-        samesite="lax",
+        samesite=samesite,
         secure=AUTH_COOKIE_SECURE,
         path="/",
     )
@@ -254,7 +263,7 @@ def set_auth_cookies(response: Response, access: str, refresh: str) -> None:
         refresh,
         max_age=AUTH_REFRESH_TTL_SEC,
         httponly=True,
-        samesite="lax",
+        samesite=samesite,
         secure=AUTH_COOKIE_SECURE,
         path="/",
     )
@@ -406,17 +415,9 @@ def session_from_user(user: dict[str, Any], response: Response, user_agent: str 
     return payload
 
 
-async def get_current_user(
-    authorization: Annotated[str | None, Header()] = None,
-    omaishort_at: Annotated[str | None, Cookie()] = None,
-) -> dict[str, Any]:
+async def _resolve_user_from_token(token: str | None) -> dict[str, Any]:
     from omaishort import cloud_client
 
-    token = None
-    if authorization and authorization.lower().startswith("bearer "):
-        token = authorization[7:].strip()
-    elif omaishort_at:
-        token = omaishort_at
     if not token:
         cloud_client.set_request_token(None)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "not authenticated")
@@ -433,7 +434,36 @@ async def get_current_user(
     return user
 
 
+async def get_current_user(
+    authorization: Annotated[str | None, Header()] = None,
+    omaishort_at: Annotated[str | None, Cookie()] = None,
+) -> dict[str, Any]:
+    token = None
+    if authorization and authorization.lower().startswith("bearer "):
+        token = authorization[7:].strip()
+    elif omaishort_at:
+        token = omaishort_at
+    return await _resolve_user_from_token(token)
+
+
+async def get_media_user(
+    authorization: Annotated[str | None, Header()] = None,
+    omaishort_at: Annotated[str | None, Cookie()] = None,
+    token: Annotated[str | None, Query()] = None,
+) -> dict[str, Any]:
+    """Auth for <img>/<video>/<a download> endpoints where cross-origin requests cannot attach headers."""
+    raw = None
+    if authorization and authorization.lower().startswith("bearer "):
+        raw = authorization[7:].strip()
+    elif omaishort_at:
+        raw = omaishort_at
+    elif token:
+        raw = token.strip()
+    return await _resolve_user_from_token(raw)
+
+
 CurrentUser = Annotated[dict[str, Any], Depends(get_current_user)]
+MediaUser = Annotated[dict[str, Any], Depends(get_media_user)]
 
 
 def require_operator(user: CurrentUser) -> dict[str, Any]:

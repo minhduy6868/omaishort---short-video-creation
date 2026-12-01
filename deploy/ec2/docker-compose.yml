@@ -1,0 +1,18 @@
+services:
+  omaishort-api:
+    build:
+      context: ../..
+      dockerfile: deploy/ec2/Dockerfile
+    container_name: omaishort-api
+    restart: unless-stopped
+    env_file:
+      - ../../.env
+    environment:
+      API_HOST: 0.0.0.0
+      API_PORT: 8765
+      DATA_DIR: /app/data
+      DATABASE_URL: ${DATABASE_URL:-sqlite:////app/data/omaishort.db}
+    ports:
+      - "8765:8765"
+    volumes:
+      - ../../data:/app/data

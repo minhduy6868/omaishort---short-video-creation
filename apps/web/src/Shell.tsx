@@ -1,38 +1,62 @@
 import { logout } from "./api";
+import { SITE_CONFIG } from "./config/site";
 import { useNav } from "./nav";
 import { useSession } from "./session";
 import type { ReactNode } from "react";
 
-const LINKS = [
+type NavLinkItem = {
+  href: string;
+  name: string;
+  label: string;
+  portalLabel?: string;
+  icon: string;
+  desktopOnly?: boolean;
+  portalOnly?: boolean;
+  operatorOnly?: boolean;
+};
+
+const LINKS: readonly NavLinkItem[] = [
   {
     href: "/work",
     name: "work",
     label: "Việc của tôi",
+    portalLabel: "Thống kê",
     icon: "M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25Zm9.75-9.75A2.25 2.25 0 0 1 15.75 3.75H18a2.25 2.25 0 0 1 2.25 2.25v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6Zm0 9.75a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 15.75V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z",
   },
   {
     href: "/drama",
     name: "drama",
     label: "Drama",
+    desktopOnly: true,
     icon: "M15.91 11.672a.375.375 0 0 1 0 .656l-6.54 3.78a.375.375 0 0 1-.563-.328V8.22a.375.375 0 0 1 .563-.327l6.54 3.78Z",
   },
   {
     href: "/news",
     name: "news",
     label: "News",
+    desktopOnly: true,
     icon: "M12 7.5h1.5m-1.5 3h1.5m-7.5 3h7.5m-7.5 3h7.5m3-9h3.375c.621 0 1.125.504 1.125 1.125V18a2.25 2.25 0 0 1-2.25 2.25M16.5 7.5V18a2.25 2.25 0 0 0 2.25 2.25M16.5 7.5V4.875c0-.621-.504-1.125-1.125-1.125H4.125C3.504 3.75 3 4.254 3 4.875V18a2.25 2.25 0 0 0 2.25 2.25h13.5",
   },
   {
     href: "/knowledge",
     name: "knowledge",
     label: "Kiến thức",
+    desktopOnly: true,
     icon: "M4.26 10.147a60.438 60.438 0 0 0-.491 6.347A48.62 48.62 0 0 1 12 20.904a48.62 48.62 0 0 1 8.232-4.41 60.46 60.46 0 0 0-.491-6.347m-15.482 0a50.636 50.636 0 0 0-2.658-.813A59.906 59.906 0 0 1 12 3.493a59.903 59.903 0 0 1 10.399 5.84c-.896.248-1.783.52-2.658.814m-15.482 0A50.717 50.717 0 0 1 12 13.489a50.702 50.702 0 0 1 7.74-3.342",
   },
   {
     href: "/account",
     name: "account",
     label: "Tài khoản",
+    portalLabel: "Gói & Tài khoản",
     icon: "M15.75 6a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0ZM4.501 20.118a7.5 7.5 0 0 1 14.998 0",
+  },
+  {
+    href: "/download",
+    name: "download",
+    label: "Tải Tool",
+    portalOnly: true,
+    icon: "M3 16.5v2.25A2.25 2.25 0 0 0 5.25 21h13.5A2.25 2.25 0 0 0 21 18.75V16.5M16.5 12 12 16.5m0 0L7.5 12m4.5 4.5V3",
   },
   {
     href: "/support",
@@ -47,14 +71,26 @@ const LINKS = [
     operatorOnly: true,
     icon: "M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z",
   },
-] as const;
+];
 
 export function Shell({ children }: { children: ReactNode }) {
   const { route, go } = useNav();
   const { user, setUser } = useSession();
-  const current = route.name === "watch" ? "work" : route.name;
-  const visibleLinks = LINKS.filter((link) => !("operatorOnly" in link && link.operatorOnly) || user?.role === "operator");
-  const currentLabel = LINKS.find((link) => link.name === current)?.label ?? "Studio";
+  const webPortal = SITE_CONFIG.isWebPortal;
+  const current =
+    route.name === "watch"
+      ? "work"
+      : webPortal && (route.name === "drama" || route.name === "news" || route.name === "knowledge")
+        ? "download"
+        : route.name;
+  const visibleLinks = LINKS.filter((link) => {
+    if (link.operatorOnly && user?.role !== "operator") return false;
+    if (webPortal && link.desktopOnly) return false;
+    if (!webPortal && link.portalOnly) return false;
+    return true;
+  });
+  const activeLink = LINKS.find((link) => link.name === current);
+  const currentLabel = activeLink ? (webPortal && activeLink.portalLabel ? activeLink.portalLabel : activeLink.label) : "Studio";
 
   return (
     <div className="app">
@@ -64,7 +100,7 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="brand-mark" aria-hidden="true">O</span>
             <div>
               <p className="brand">omaishort</p>
-              <p className="brand-sub">Studio Console</p>
+              <p className="brand-sub">{webPortal ? "Web Portal" : "Studio Console"}</p>
             </div>
           </div>
         </div>
@@ -85,7 +121,7 @@ export function Shell({ children }: { children: ReactNode }) {
                 <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <path d={link.icon} />
                 </svg>
-                <span>{link.label}</span>
+                <span>{webPortal && link.portalLabel ? link.portalLabel : link.label}</span>
               </a>
             ))}
           </nav>
@@ -148,7 +184,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="topbar-status">
             <span className="topbar-badge">
               <span className="topbar-dot" aria-hidden="true" />
-              Local Engine
+              {webPortal ? "Web Portal" : "Local Engine"}
             </span>
             {user?.role === "operator" ? (
               <button type="button" className="topbar-role topbar-role-btn" onClick={() => go("/admin")}>

@@ -15,7 +15,7 @@ import { SessionProvider } from "./session";
 import { initTheme } from "./theme";
 
 initTheme();
-const STUDIO_PATHS = ["/login", "/register", "/work", "/drama", "/news", "/knowledge", "/account", "/support", "/admin"];
+const STUDIO_PATHS = ["/login", "/register", "/work", "/drama", "/news", "/knowledge", "/account", "/download", "/support", "/admin"];
 
 function NavSync() {
   const location = useLocation();

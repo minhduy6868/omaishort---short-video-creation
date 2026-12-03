@@ -45,6 +45,7 @@ PUBLIC_WEB_ORIGIN=https://omaishort.ourvibe.tech
 CORS_ORIGINS=https://omaishort.ourvibe.tech,https://omaishort.pages.dev
 AUTH_COOKIE_SECURE=1
 AUTH_COOKIE_SAMESITE=none
+WEB_PORTAL_ONLY=1
 EOF
   chmod 600 "${APP_DIR}/.env"
 fi

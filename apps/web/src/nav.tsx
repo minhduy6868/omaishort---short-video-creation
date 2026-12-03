@@ -8,6 +8,7 @@ export type Route =
   | { name: "news" }
   | { name: "knowledge" }
   | { name: "account" }
+  | { name: "download" }
   | { name: "support" }
   | { name: "admin" }
   | { name: "watch"; id: string };
@@ -20,6 +21,7 @@ const NAMES = new Set([
   "news",
   "knowledge",
   "account",
+  "download",
   "support",
   "admin",
 ]);

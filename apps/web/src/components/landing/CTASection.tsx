@@ -1,10 +1,9 @@
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
+import { SITE_CONFIG } from '../../config/site';
 import { useScrollReveal } from '../../hooks/useScrollReveal';
 
-const DESKTOP_DOWNLOAD_URL =
-  (import.meta.env.VITE_DESKTOP_DOWNLOAD_URL as string | undefined) ||
-  'https://github.com/minhduy6868/omaishort---short-video-creation/releases/latest/download/omaishort-win-x64.zip';
+const DESKTOP_DOWNLOAD_URL = SITE_CONFIG.desktopDownloadUrl;
 
 export function CTASection() {
   const { t } = useTranslation('landing');

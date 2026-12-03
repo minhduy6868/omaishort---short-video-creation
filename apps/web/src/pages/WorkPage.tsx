@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { deleteJob, listJobs, mediaUrl, pauseJob } from "../api";
 import { CounterCard, PageHeader, ProgressBar, StatusPill, progressCopy, progressFromJob, stageLabel, toneForStatus } from "../components";
+import { SITE_CONFIG } from "../config/site";
 import { useNav } from "../nav";
 import { useSession } from "../session";
 import type { Job, VideoKind } from "../types";
@@ -120,6 +121,9 @@ export function WorkPage() {
       paused: rows.filter((job) => job.status === "paused").length,
       done: rows.filter((job) => job.status === "done").length,
       failed: rows.filter((job) => job.status === "failed").length,
+      drama: rows.filter((job) => jobKind(job) === "drama").length,
+      news: rows.filter((job) => jobKind(job) === "news").length,
+      knowledge: rows.filter((job) => jobKind(job) === "knowledge").length,
     };
   }, [jobs]);
 
@@ -141,38 +145,82 @@ export function WorkPage() {
     );
   }, [filter, jobs, query]);
 
+  const webPortal = SITE_CONFIG.isWebPortal;
   const lowCredits =
     user && user.role !== "operator" && (user.billing?.credits_remaining ?? 0) <= 1;
 
   return (
     <section className="page-stack">
       <PageHeader
-        kicker="Workspace Overview"
-        title="Việc của tôi"
-        lede="Quản lý hàng đợi dựng video, giám sát tiến trình pipeline 7 bước và tải file MP4."
+        kicker={webPortal ? "Web Portal · Thống kê" : "Workspace Overview"}
+        title={webPortal ? "Thống kê & Tổng quan" : "Việc của tôi"}
+        lede={
+          webPortal
+            ? "Theo dõi thống kê video đã dựng trên Desktop Tool, số dư credit và gói cước của bạn."
+            : "Quản lý hàng đợi dựng video, giám sát tiến trình pipeline 7 bước và tải file MP4."
+        }
         actions={
-          <>
-            <button type="button" className="ghost" onClick={() => void refresh()}>
-              Làm mới
-            </button>
-            <button type="button" onClick={() => go("/drama")}>
-              + Tạo video mới
-            </button>
-          </>
+          webPortal ? (
+            <>
+              <button type="button" className="ghost" onClick={() => void refresh()}>
+                Làm mới
+              </button>
+              <button type="button" className="ghost" onClick={() => go("/account")}>
+                Mua gói / Credit
+              </button>
+              <a className="button" href={SITE_CONFIG.desktopDownloadUrl} rel="noopener noreferrer">
+                Tải Tool tạo video
+              </a>
+            </>
+          ) : (
+            <>
+              <button type="button" className="ghost" onClick={() => void refresh()}>
+                Làm mới
+              </button>
+              <button type="button" onClick={() => go("/drama")}>
+                + Tạo video mới
+              </button>
+            </>
+          )
         }
         meta={lastUpdated ? <span className="sync-meta">Đồng bộ lúc {formatDate(lastUpdated.toISOString())}</span> : null}
       />
 
-      <div className="counter-grid">
-        <CounterCard label="Tổng số job" value={counts.total} hint="Trong workspace" />
-        <CounterCard
-          label="Đang xử lý"
-          value={counts.running}
-          hint={counts.paused > 0 ? `${counts.paused} đang tạm dừng sửa` : "Pipeline đang chạy"}
-        />
-        <CounterCard label="Hoàn tất" value={counts.done} hint="Sẵn sàng tải MP4" />
-        <CounterCard label="Cần kiểm tra" value={counts.failed} hint="Xem log tại Watch" />
-      </div>
+      {webPortal ? (
+        <div className="counter-grid">
+          <CounterCard
+            label="Tổng video đã dựng"
+            value={counts.total}
+            hint={`${counts.drama} Drama · ${counts.news} News · ${counts.knowledge} Kiến thức`}
+          />
+          <CounterCard label="Hoàn tất" value={counts.done} hint="Đã xuất MP4 trên Tool" />
+          <CounterCard
+            label="Credit còn lại"
+            value={user?.role === "operator" ? "∞" : (user?.billing?.credits_remaining ?? 0)}
+            hint={
+              user?.role === "operator"
+                ? "Tài khoản quản trị"
+                : `${user?.billing?.status === "trial" ? "Trial" : (user?.billing?.plan_code || "chưa có gói")} · tổng ${user?.billing?.credits_total ?? 0}`
+            }
+          />
+          <CounterCard
+            label="Đang chạy / Lỗi"
+            value={counts.running + counts.failed}
+            hint={counts.running > 0 ? `${counts.running} đang chạy · ${counts.failed} lỗi` : `${counts.failed} cần kiểm tra`}
+          />
+        </div>
+      ) : (
+        <div className="counter-grid">
+          <CounterCard label="Tổng số job" value={counts.total} hint="Trong workspace" />
+          <CounterCard
+            label="Đang xử lý"
+            value={counts.running}
+            hint={counts.paused > 0 ? `${counts.paused} đang tạm dừng sửa` : "Pipeline đang chạy"}
+          />
+          <CounterCard label="Hoàn tất" value={counts.done} hint="Sẵn sàng tải MP4" />
+          <CounterCard label="Cần kiểm tra" value={counts.failed} hint="Xem log tại Watch" />
+        </div>
+      )}
 
       {lowCredits ? (
         <div className="credit-banner">
@@ -192,30 +240,54 @@ export function WorkPage() {
         </div>
       ) : null}
 
-      <div className="quick-create-grid">
-        {CREATE_LINKS.map((link) => (
-          <button key={link.href} type="button" className="quick-create-card" onClick={() => go(link.href)}>
-            <div className="quick-card-head">
-              <div className="quick-card-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
-                  <path d={link.icon} />
-                </svg>
+      {webPortal ? (
+        <div className="credit-banner">
+          <div>
+            <strong>Muốn tạo video mới? Tải omaishort Desktop Tool</strong>
+            <p className="meta">
+              Trang web chỉ dùng để thống kê, quản lý tài khoản và mua gói credit. Để tạo video Drama, News hoặc Kiến thức
+              bằng AI Hub (ChatGPT, Muse, Grok, ElevenLabs) và xuất MP4 trực tiếp trên máy, hãy tải bản Desktop và đăng nhập cùng tài khoản này.
+            </p>
+          </div>
+          <div className="hub-actions">
+            <a className="button" href={SITE_CONFIG.desktopDownloadUrl} rel="noopener noreferrer">
+              Tải cho Windows (.zip)
+            </a>
+            <button type="button" className="ghost" onClick={() => go("/download")}>
+              Hướng dẫn cài Tool
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="quick-create-grid">
+          {CREATE_LINKS.map((link) => (
+            <button key={link.href} type="button" className="quick-create-card" onClick={() => go(link.href)}>
+              <div className="quick-card-head">
+                <div className="quick-card-icon" aria-hidden="true">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
+                    <path d={link.icon} />
+                  </svg>
+                </div>
+                <span className="quick-card-action">Tạo mới →</span>
               </div>
-              <span className="quick-card-action">Tạo mới →</span>
-            </div>
-            <div className="quick-card-body">
-              <strong>{link.title}</strong>
-              <small>{link.copy}</small>
-            </div>
-          </button>
-        ))}
-      </div>
+              <div className="quick-card-body">
+                <strong>{link.title}</strong>
+                <small>{link.copy}</small>
+              </div>
+            </button>
+          ))}
+        </div>
+      )}
 
       <section className="panel queue-panel">
         <div className="section-head">
           <div>
-            <h2>Danh sách công việc</h2>
-            <p className="panel-subtitle">Bấm vào tên job để mở màn hình giám sát chi tiết.</p>
+            <h2>{webPortal ? "Lịch sử video đã đồng bộ" : "Danh sách công việc"}</h2>
+            <p className="panel-subtitle">
+              {webPortal
+                ? "Thống kê các video bạn đã dựng trên Desktop Tool (file MP4 được lưu trực tiếp trên máy đã render)."
+                : "Bấm vào tên job để mở màn hình giám sát chi tiết."}
+            </p>
           </div>
           <div className="queue-tools">
             <input
@@ -252,19 +324,36 @@ export function WorkPage() {
               </svg>
             </div>
             <div className="empty-text">
-              <strong>Chưa có video nào trong danh sách</strong>
-              <p>Chọn một trong ba định dạng (Drama, News, hoặc Kiến thức) ở trên để bắt đầu dựng video đầu tiên.</p>
+              <strong>{webPortal ? "Chưa có video nào đồng bộ từ Desktop Tool" : "Chưa có video nào trong danh sách"}</strong>
+              <p>
+                {webPortal
+                  ? "Tải omaishort Desktop Tool về máy, đăng nhập bằng tài khoản này và tạo video đầu tiên — lịch sử & thống kê sẽ tự động hiển thị tại đây."
+                  : "Chọn một trong ba định dạng (Drama, News, hoặc Kiến thức) ở trên để bắt đầu dựng video đầu tiên."}
+              </p>
             </div>
             <div className="empty-actions">
-              <button type="button" onClick={() => go("/drama")}>
-                Tạo Drama
-              </button>
-              <button type="button" className="ghost" onClick={() => go("/news")}>
-                Tạo News
-              </button>
-              <button type="button" className="ghost" onClick={() => go("/knowledge")}>
-                Tạo Kiến thức
-              </button>
+              {webPortal ? (
+                <>
+                  <a className="button" href={SITE_CONFIG.desktopDownloadUrl} rel="noopener noreferrer">
+                    Tải Desktop Tool (.zip)
+                  </a>
+                  <button type="button" className="ghost" onClick={() => go("/account")}>
+                    Xem gói & Mua credit
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button type="button" onClick={() => go("/drama")}>
+                    Tạo Drama
+                  </button>
+                  <button type="button" className="ghost" onClick={() => go("/news")}>
+                    Tạo News
+                  </button>
+                  <button type="button" className="ghost" onClick={() => go("/knowledge")}>
+                    Tạo Kiến thức
+                  </button>
+                </>
+              )}
             </div>
           </div>
         ) : null}
@@ -319,13 +408,15 @@ export function WorkPage() {
                       <td>
                         <div className="hub-actions">
                           <button type="button" className="ghost" onClick={() => go(`/watch/${job.id}`)}>
-                            {job.status === "done"
-                              ? "Chỉnh sửa / Xem"
-                              : job.status === "paused"
-                                ? "Sửa & Xuất MP4"
-                                : "Xem & Sửa"}
+                            {webPortal
+                              ? "Xem chi tiết"
+                              : job.status === "done"
+                                ? "Chỉnh sửa / Xem"
+                                : job.status === "paused"
+                                  ? "Sửa & Xuất MP4"
+                                  : "Xem & Sửa"}
                           </button>
-                          {isRunning(job) ? (
+                          {!webPortal && isRunning(job) ? (
                             <button
                               type="button"
                               className="ghost"

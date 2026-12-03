@@ -21,6 +21,7 @@ import {
   type ProviderStatus,
 } from "../api";
 import { CounterCard, PageHeader, StatusPill } from "../components";
+import { SITE_CONFIG } from "../config/site";
 import { useNav } from "../nav";
 import { useSession } from "../session";
 
@@ -82,6 +83,7 @@ function ledgerReasonLabel(reason: string): string {
 export function AccountPage() {
   const { go } = useNav();
   const { user, setUser } = useSession();
+  const webPortal = SITE_CONFIG.isWebPortal;
   const [providers, setProviders] = useState<ProviderStatus | null>(null);
   const [attachments, setAttachments] = useState<AttachmentRow[]>([]);
   const [billingMe, setBillingMe] = useState<BillingMe | null>(null);
@@ -105,14 +107,15 @@ export function AccountPage() {
   const [hubMessage, setHubMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    void readProviders().then(setProviders);
-    void listAttachments().then(setAttachments);
     void readBillingMe()
       .then(setBillingMe)
       .catch((err) => setBillingMessage(err instanceof Error ? err.message : "Không đọc được gói"));
     void listBillingPlans()
       .then((data) => setPlans(data.plans.filter((p) => p.code !== "trial" || p.price_vnd === 0)))
       .catch(() => undefined);
+    if (webPortal) return;
+    void readProviders().then(setProviders);
+    void listAttachments().then(setAttachments);
     void readElevenLabs()
       .then((hub) => {
         setEleven(hub);
@@ -122,9 +125,10 @@ export function AccountPage() {
         setElevenMode(hub.mode === "api" ? "api" : "anonymous");
       })
       .catch((err) => setHubMessage(err instanceof Error ? err.message : "Không đọc được ElevenLabs"));
-  }, []);
+  }, [webPortal]);
 
   useEffect(() => {
+    if (webPortal) return;
     const refresh = () => {
       if (!document.hidden) void readProviders().then(setProviders);
     };
@@ -134,7 +138,7 @@ export function AccountPage() {
       window.removeEventListener("focus", refresh);
       document.removeEventListener("visibilitychange", refresh);
     };
-  }, []);
+  }, [webPortal]);
 
   useEffect(() => {
     if (!chatgptOpening && !grokOpening && !museOpening) return;
@@ -185,15 +189,22 @@ export function AccountPage() {
   return (
     <section className="page-stack account-page">
       <PageHeader
-        kicker="Tài khoản"
+        kicker={webPortal ? "Gói cước & Tài khoản" : "Tài khoản"}
         title={user?.display_name || user?.email || "Account"}
         lede={user ? `${user.email} · ${user.role}` : "Phiên đăng nhập hiện tại"}
         actions={
-          user?.role === "operator" ? (
-            <button type="button" onClick={() => go("/admin")}>
-              Mở trang Quản trị
-            </button>
-          ) : undefined
+          <div className="hub-actions">
+            {webPortal ? (
+              <a className="button" href={SITE_CONFIG.desktopDownloadUrl} rel="noopener noreferrer">
+                Tải Desktop Tool (.zip)
+              </a>
+            ) : null}
+            {user?.role === "operator" ? (
+              <button type="button" className={webPortal ? "ghost" : undefined} onClick={() => go("/admin")}>
+                Mở trang Quản trị
+              </button>
+            ) : null}
+          </div>
         }
       />
 
@@ -390,7 +401,32 @@ export function AccountPage() {
         )}
       </section>
 
-      <div className="hub-grid">
+      {webPortal ? (
+        <section className="panel">
+          <div className="section-head compact">
+            <div>
+              <p className="kicker">Desktop AI Hubs</p>
+              <h2>ChatGPT · Muse · Grok · ElevenLabs</h2>
+            </div>
+            <StatusPill label="Desktop only" tone="accent" />
+          </div>
+          <p className="meta">
+            4 kết nối AI Provider Hub (ChatGPT Web, Muse, Grok Web, ElevenLabs) chạy trực tiếp trên trình duyệt cục bộ trong{" "}
+            <strong>omaishort Desktop Tool</strong> để tạo video không giới hạn server. Sau khi mua gói hoặc nhận credit tại đây,
+            hãy mở Desktop Tool và đăng nhập cùng tài khoản này để bắt đầu dựng video.
+          </p>
+          <div className="hub-actions">
+            <a className="button" href={SITE_CONFIG.desktopDownloadUrl} rel="noopener noreferrer">
+              Tải omaishort cho Windows (.zip)
+            </a>
+            <button type="button" className="ghost" onClick={() => go("/download")}>
+              Xem hướng dẫn cài đặt
+            </button>
+          </div>
+        </section>
+      ) : (
+        <>
+          <div className="hub-grid">
         <section className="panel hub-card">
           <div className="section-head compact">
             <div>
@@ -794,6 +830,8 @@ export function AccountPage() {
           )}
         </section>
       </div>
+        </>
+      )}
     </section>
   );
 }

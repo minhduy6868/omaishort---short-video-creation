@@ -1,9 +1,11 @@
 import { useEffect } from "react";
 import { Shell } from "./Shell";
 import { useNav } from "./nav";
+import { SITE_CONFIG } from "./config/site";
 import { AccountPage } from "./pages/AccountPage";
 import { AdminPage } from "./pages/AdminPage";
 import { ComposePage } from "./pages/ComposePage";
+import { DesktopToolPage } from "./pages/DesktopToolPage";
 import { Gate } from "./pages/Gate";
 import { JobPage } from "./pages/JobPage";
 import { SupportPage } from "./pages/SupportPage";
@@ -43,8 +45,13 @@ export default function App() {
 
   let page = <WorkPage />;
   if (route.name === "drama" || route.name === "news" || route.name === "knowledge") {
-    page = <ComposePage key={route.name} kind={route.name} />;
+    page = SITE_CONFIG.isWebPortal ? (
+      <DesktopToolPage requestedKind={route.name} />
+    ) : (
+      <ComposePage key={route.name} kind={route.name} />
+    );
   }
+  if (route.name === "download") page = <DesktopToolPage />;
   if (route.name === "account") page = <AccountPage />;
   if (route.name === "support") page = <SupportPage />;
   if (route.name === "admin") page = <AdminPage />;

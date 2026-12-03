@@ -76,7 +76,8 @@ async def lifespan(_app: FastAPI):
     (config.DATA_DIR / "jobs").mkdir(parents=True, exist_ok=True)
     (config.DATA_DIR / "attachments").mkdir(parents=True, exist_ok=True)
     db.init_db()
-    _resume_interrupted_jobs()
+    if not config.WEB_PORTAL_ONLY:
+        _resume_interrupted_jobs()
     yield
 
 
@@ -104,9 +105,24 @@ def root() -> dict[str, str]:
     return {"name": "omaishort", "health": "/health", "docs": "/docs"}
 
 
+def _assert_desktop_render_allowed() -> None:
+    if config.WEB_PORTAL_ONLY:
+        raise HTTPException(
+            status_code=403,
+            detail=(
+                "Trang web chỉ dùng để thống kê, quản lý tài khoản và mua gói. "
+                "Để tạo hoặc render video, vui lòng tải omaishort Desktop Tool và đăng nhập bằng tài khoản này."
+            ),
+        )
+
+
 @app.get("/health")
-def health() -> dict[str, str]:
-    return {"status": "ok"}
+def health() -> dict[str, object]:
+    return {
+        "status": "ok",
+        "mode": "portal" if config.WEB_PORTAL_ONLY else "desktop",
+        "can_create_video": not config.WEB_PORTAL_ONLY,
+    }
 
 
 @app.get("/robots.txt")
@@ -546,6 +562,7 @@ def remove_attachment(attachment_id: str, user: CurrentUser) -> None:
 async def create_job(story: StoryInput, background: BackgroundTasks, user: CurrentUser) -> dict[str, str]:
     from omaishort import cloud_client
 
+    _assert_desktop_render_allowed()
     uploads.load_job_files(user["id"], story.attachments)
     assert_can_create_job(user)
     job_id = uuid.uuid4().hex[:12]
@@ -1129,6 +1146,7 @@ async def regenerate_scene_still_endpoint(
     user: CurrentUser,
     body: RegenerateStillBody | None = None,
 ) -> dict:
+    _assert_desktop_render_allowed()
     row = require_job(job_id, user)
     _require_idle_job(row)
     try:
@@ -1158,6 +1176,7 @@ async def fill_missing_stills_endpoint(
     user: CurrentUser,
     body: FillStillsBody | None = None,
 ) -> dict:
+    _assert_desktop_render_allowed()
     row = require_job(job_id, user)
     _require_idle_job(row)
     try:
@@ -1230,6 +1249,7 @@ async def resume_job_endpoint(
     user: CurrentUser,
     body: RerenderBody | None = None,
 ) -> dict:
+    _assert_desktop_render_allowed()
     row = require_job(job_id, user)
     _require_idle_job(row)
     regen = bool(body.regenerate_stills) if body else False
@@ -1301,6 +1321,7 @@ async def rerender_job_endpoint(
     user: CurrentUser,
     body: RerenderBody | None = None,
 ) -> dict:
+    _assert_desktop_render_allowed()
     row = require_job(job_id, user)
     _require_idle_job(row)
     regen = bool(body.regenerate_stills) if body else False

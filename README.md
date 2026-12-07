@@ -11,6 +11,8 @@
 [![Cloudflare D1 + Pages](https://img.shields.io/badge/Cloud-Cloudflare%20D1%20%2B%20Pages-F38020?logo=cloudflare&logoColor=white)](apps/cloud)
 [![AWS EC2 Ready](https://img.shields.io/badge/Deploy-AWS%20EC2%20Ready-232F3E?logo=amazonaws&logoColor=white)](deploy/ec2)
 
+[English README](README_EN.md) · [Commercial License ($49) & Guided Setup](https://payhip.com/b/WVYgo)
+
 [Demo](#demo-thực-tế) · [Tính năng nổi bật](#tính-năng-nổi-bật) · [Kiến trúc & Pipeline](#kiến-trúc--pipeline) · [Chạy Local](#chạy-local-windows--linux) · [Triển khai AWS EC2](#triển-khai-backend-lên-aws-ec2--gắn-api) · [CLI & API](#cli--api-nhanh)
 
 </div>

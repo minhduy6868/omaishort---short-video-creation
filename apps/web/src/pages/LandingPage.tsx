@@ -6,10 +6,8 @@ import { Header } from "../components/layout/Header";
 import { Footer } from "../components/layout/Footer";
 import { HeroSection } from "../components/landing/HeroSection";
 import { FeaturesSection } from "../components/landing/FeaturesSection";
-import { CapabilitiesSection } from "../components/landing/CapabilitiesSection";
 import { HowItWorksSection } from "../components/landing/HowItWorksSection";
 import { DemoSection } from "../components/landing/DemoSection";
-import { UseCasesSection } from "../components/landing/UseCasesSection";
 import { FAQSection } from "../components/landing/FAQSection";
 import { CTASection } from "../components/landing/CTASection";
 import "../styles/landing.css";
@@ -27,7 +25,7 @@ export function LandingPage() {
   }, [lang, i18n]);
 
   return (
-    <>
+    <div className="landing-page">
       <a className="skip-link" href="#main">
         {t("nav.skip")}
       </a>
@@ -35,14 +33,12 @@ export function LandingPage() {
       <main id="main" role="main">
         <HeroSection />
         <FeaturesSection />
-        <CapabilitiesSection />
         <HowItWorksSection />
         <DemoSection />
-        <UseCasesSection />
         <FAQSection />
         <CTASection />
       </main>
       <Footer />
-    </>
+    </div>
   );
 }

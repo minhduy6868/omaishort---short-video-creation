@@ -31,7 +31,7 @@ export function Footer() {
           <div className="footer-col">
             <h4>{t('footer.product')}</h4>
             <ul>
-              <li><Link to="/work">{t('footer.studio')}</Link></li>
+              <li><Link to="/account">{t('footer.studio')}</Link></li>
               <li><a href={`/${lang}#features`}>{t('nav.features')}</a></li>
               <li><a href={`/${lang}#demo`}>{t('nav.demo')}</a></li>
             </ul>

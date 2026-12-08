@@ -19,9 +19,9 @@ export function CTASection() {
 
             <div className="cta-actions">
               <a href={DESKTOP_DOWNLOAD_URL} className="btn btn-primary btn-lg" rel="noopener noreferrer">
-                <span>Tải omaishort cho Windows (.zip)</span>
+                <span>{t('cta.download')}</span>
               </a>
-              <Link to="/work" className="btn btn-secondary btn-lg">
+              <Link to="/account" className="btn btn-secondary btn-lg">
                 <span>{t('cta.button')}</span>
               </Link>
             </div>

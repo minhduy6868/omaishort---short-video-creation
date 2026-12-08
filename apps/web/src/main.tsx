@@ -4,6 +4,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation, useParams } from "
 import App from "./App";
 import { SUPPORTED_LANGS, type SupportedLang } from "./i18n";
 import "./i18n";
+import "./styles/fonts.css";
 import "./index.css";
 import "./App.css";
 import "./styles/theme.css";
@@ -13,6 +14,7 @@ import { LandingPage } from "./pages/LandingPage";
 import { PolicyPage, type PolicySection } from "./pages/PolicyPage";
 import { SessionProvider } from "./session";
 import { initTheme } from "./theme";
+import "./styles/compact.css";
 
 initTheme();
 const STUDIO_PATHS = ["/login", "/register", "/work", "/drama", "/news", "/knowledge", "/account", "/download", "/support", "/admin"];

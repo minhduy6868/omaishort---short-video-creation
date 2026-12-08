@@ -5,11 +5,14 @@
     "notes": "Natural technical Japanese translation for tech product showcase. Brand names (omaishort, ElevenLabs, edge-tts, Character Bible, Ken Burns, I2V) preserved."
   },
   "hero": {
-    "kicker": "ストーリー動画エンジン",
-    "title": "あらゆるストーリーをショート動画に",
-    "subtitle": "スクリプト、ニュースURL、またはトピックを貼り付けるだけ。omaishortがAIナレーション、生成画像、カラオケ字幕付きの1080×1920動画を作成します。",
+    "kicker": "クリエイター向け動画スタジオ",
+    "title": "パソコンでショート動画を作成",
+    "subtitle": "台本、記事、トピックから、ナレーションとカラオケ字幕付きの1080×1920 MP4を作成。アプリをダウンロードして始めましょう。",
     "cta_primary": "Studioを試す",
-    "cta_secondary": "使い方を見る"
+    "cta_secondary": "サンプルを見る",
+    "local_note": "Windows対応 · 動画はパソコンに保存 · Webは紹介とアカウント管理用",
+    "preview_label": "リー・トゥオン・キエットのサンプル動画を再生",
+    "download": "Windows版をダウンロード"
   },
   "features": {
     "kicker": "3つのフォーマット",
@@ -59,30 +62,26 @@
   },
   "howItWorks": {
     "kicker": "使い方",
-    "title": "ペーストから動画まで4ステップ",
+    "title": "最初の動画まで3ステップ",
     "steps": [
       {
-        "title": "コンテンツを貼り付け",
-        "description": "スクリプト、ニュース記事URL、トピック、またはGitHub READMEを入力。"
+        "title": "アプリをダウンロード",
+        "description": "Windows版ZIPを展開してOmaishort.batを開きます。"
       },
       {
-        "title": "AIが分析・プランニング",
-        "description": "エンジンがCharacter Bibleを構築し、5つのドラマビートでシーンをプランニング。"
+        "title": "コンテンツを追加",
+        "description": "ログインし、台本やURLを貼り付けて音声を選びます。"
       },
       {
-        "title": "すべてを自動生成",
-        "description": "スチル画像、ナレーション、カラオケ字幕、モーション — すべて自動で組み立て。"
-      },
-      {
-        "title": "ショート動画をダウンロード",
-        "description": "1080×1920 MP4（30fps）1本。TikTok、Reels、Shortsにそのまま投稿可能。"
+        "title": "確認して書き出す",
+        "description": "シーンの画像と音声を調整し、MP4を保存します。"
       }
     ]
   },
   "demo": {
     "kicker": "実際の動作",
     "title": "実際の動画、ローカルでレンダリング",
-    "subtitle": "両方のクリップはkind=knowledge、--language viでCLIレンダリングした実物です。",
+    "subtitle": "ベトナム語ナレーションとカラオケ字幕付きのサンプル2本。再生してご覧ください。",
     "items": [
       {
         "title": "歴史 — リー・トゥオン・キエット",
@@ -120,38 +119,27 @@
     "title": "FAQ",
     "items": [
       {
-        "question": "omaishortとは？",
-        "answer": "ローカルで動作する動画エンジンです。ストーリー、ニュース記事、トピックをAIナレーション、生成画像、カラオケ字幕付きの1080×1920ショート動画に変換します。"
+        "question": "Web上で動画を作れますか？",
+        "answer": "動画はパソコンのDesktop Toolで作成します。Webサイトは製品紹介、サンプル視聴、アカウントやプランの管理に使用します。"
       },
       {
-        "question": "無料ですか？",
-        "answer": "エンジンは無料でオープンソースです。一部の機能（ElevenLabs TTS、Grok I2V、Geminiスチル）には各サービスのAPIキーが必要です。基本的な動画はedge-ttsとPollinationsでキー不要で作成できます。"
+        "question": "PythonやFFmpegのインストールは必要ですか？",
+        "answer": "Windows Portable版には同梱されています。ZIPをダウンロードして展開し、Omaishort.batを開いてください。"
       },
       {
-        "question": "対応言語は？",
-        "answer": "動画のナレーションはベトナム語と英語に対応し、複数の音声オプションがあります。UIはベトナム語、英語、日本語に対応しています。"
+        "question": "インターネットやAPIキーは必要ですか？",
+        "answer": "ログイン、音声サービス、外部AIにはインターネット接続が必要です。APIキーやログインが必要か、料金と利用枠は各サービスにより異なります。"
       },
       {
-        "question": "クラウドAPIキーは必要ですか？",
-        "answer": "基本的な動画には不要です。edge-ttsが無料ナレーション、Pollinationsがキー不要で画像生成を提供。ElevenLabs、Gemini、Grokなどのプレミアムプロバイダーにはキーを追加してください。"
-      },
-      {
-        "question": "動画のフォーマットは？",
-        "answer": "1080×1920 MP4（30fps）— TikTok、Instagram Reels、YouTube Shortsの標準的な縦型ショートフォーマットです。"
-      },
-      {
-        "question": "自分の画像を使えますか？",
-        "answer": "はい。Studioのアタッチメントシステムで顔写真、ロケーション写真、エディトリアル画像、ロゴをアップロードできます。ドラマではフェイスリファレンスでキャラクターの一貫性を保ちます。"
-      },
-      {
-        "question": "オフラインで動作しますか？",
-        "answer": "エンジンはローカルで動作します。TTSと画像生成にはインターネットが必要ですが、ローカルプロバイダー（ComfyUI、Ollama）を使えば不要です。FFmpegレンダリングは完全にオフラインです。"
+        "question": "動画はどこに保存されますか？",
+        "answer": "MP4や制作ファイルはパソコンに保存されます。クラウド連携版ではアカウント、クレジット、制作履歴が同期されます。"
       }
     ]
   },
   "cta": {
-    "title": "最初のショート動画を作りませんか？",
-    "subtitle": "クラウドアカウント不要。CLIでローカル実行、またはStudioを開いてください。",
-    "button": "Studioを開く"
+    "title": "omaishort Desktopで始める",
+    "subtitle": "Windows版をダウンロードし、ログインして動画を作成しましょう。",
+    "button": "アカウント管理",
+    "download": "Windows版をダウンロード"
   }
 }

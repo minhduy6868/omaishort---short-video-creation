@@ -30,11 +30,10 @@ export const SITE_CONFIG = {
    * False when running locally (Desktop Tool / Vite dev on localhost/127.0.0.1).
    */
   get isWebPortal(): boolean {
+    // Public hosts always remain a portal, even if a build variable is misconfigured.
+    if (typeof window === "undefined" || !LOCAL_HOSTS.has(window.location.hostname.toLowerCase())) return true;
     const raw = (import.meta.env.VITE_WEB_PORTAL_ONLY as string | undefined)?.trim().toLowerCase();
-    if (raw === "1" || raw === "true" || raw === "yes") return true;
-    if (raw === "0" || raw === "false" || raw === "no") return false;
-    if (typeof window === "undefined") return false;
-    return !LOCAL_HOSTS.has(window.location.hostname.toLowerCase());
+    return raw === "1" || raw === "true" || raw === "yes";
   },
 
   /**

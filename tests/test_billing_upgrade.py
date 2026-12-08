@@ -272,3 +272,62 @@ def test_admin_billing_settings_and_revenue(client: TestClient):
     )
     assert save.status_code == 200
     assert save.json()["bank"]["bank_name"] == "TPBank"
+
+
+def test_checkout_shows_paypal_and_usdt_and_cancel_unlocks(client: TestClient):
+    admin = _register(client, "admin@example.com")
+    creator = _register(client, "intl@example.com")
+    headers = _auth(creator)
+    res = client.post("/billing/checkout", json={"plan_code": "starter"}, headers=headers)
+    assert res.status_code == 201, res.text
+    bank = res.json()["bank"]
+    assert bank["paypal_email"] == "caongao999@gmail.com"
+    assert bank["usdt_bep20"].lower().startswith("0x5707")
+    assert bank["usdt_network"] == "BEP20"
+    order = res.json()["order"]
+    methods = {m["id"]: m for m in order["payment_methods"]}
+    assert set(methods) >= {"bank", "paypal", "usdt"}
+    assert "cgi-bin/webscr" in methods["paypal"]["pay_url"]
+    assert "amount=" in methods["paypal"]["pay_url"]
+    assert methods["paypal"]["oauth"] is False
+    assert methods["usdt"]["qr_url"]
+    assert methods["usdt"]["network"] == "BEP20"
+    order_id = order["id"]
+    locked = client.post("/billing/checkout", json={"plan_code": "pro"}, headers=headers)
+    assert locked.status_code == 409
+    cancel = client.post(f"/billing/orders/{order_id}/cancel", headers=headers)
+    assert cancel.status_code == 200
+    second = client.post("/billing/checkout", json={"plan_code": "pro"}, headers=headers)
+    assert second.status_code == 201, second.text
+
+    bad = client.put(
+        "/admin/billing/settings",
+        json={"paypal_email": "not-an-email"},
+        headers=_auth(admin),
+    )
+    assert bad.status_code == 422
+    ok = client.put(
+        "/admin/billing/settings",
+        json={"paypal_email": "ops@paypal.example", "usdt_bep20": "0x" + "a" * 40},
+        headers=_auth(admin),
+    )
+    assert ok.status_code == 200
+    assert ok.json()["bank"]["paypal_email"] == "ops@paypal.example"
+
+
+def test_expired_pending_unlocks_checkout(client: TestClient):
+    from datetime import datetime, timedelta, timezone
+
+    from omaishort import db
+
+    _register(client, "admin@example.com")
+    creator = _register(client, "ttl@example.com")
+    headers = _auth(creator)
+    order = client.post("/billing/checkout", json={"plan_code": "starter"}, headers=headers).json()["order"]
+    past = (datetime.now(timezone.utc) - timedelta(minutes=1)).isoformat()
+    db.update_payment_order(order["id"], expires_at=past)
+    me = client.get("/billing/me", headers=headers).json()
+    assert me["pending_order"] is None
+    again = client.post("/billing/checkout", json={"plan_code": "pro"}, headers=headers)
+    assert again.status_code == 201, again.text
+    assert again.json()["order"]["expires_at"]

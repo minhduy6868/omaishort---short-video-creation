@@ -49,7 +49,7 @@ def test_creator_register_gets_trial(client: TestClient):
     assert billing is not None
     assert billing["plan_code"] == "trial"
     assert billing["status"] == "trial"
-    assert billing["credits_remaining"] == 3
+    assert billing["credits_remaining"] == 5
     ends = datetime.fromisoformat(billing["ends_at"])
     if ends.tzinfo is None:
         ends = ends.replace(tzinfo=timezone.utc)
@@ -79,7 +79,7 @@ def test_hold_and_refund_on_failed_job(client: TestClient):
     creator = _register(client, "creator@example.com")
     headers = _auth(creator)
     before = client.get("/billing/me", headers=headers).json()["billing"]["credits_remaining"]
-    assert before == 3
+    assert before == 5
 
     created = client.post(
         "/jobs",
@@ -89,16 +89,16 @@ def test_hold_and_refund_on_failed_job(client: TestClient):
     assert created.status_code == 200, created.text
     job_id = created.json()["id"]
     after_hold = client.get("/billing/me", headers=headers).json()["billing"]["credits_remaining"]
-    assert after_hold == 2
+    assert after_hold == 4
 
     refund_job_credit(creator["user"]["id"], job_id)
     db.update_job(job_id, status="failed", progress="failed", error="test fail")
     restored = client.get("/billing/me", headers=headers).json()["billing"]["credits_remaining"]
-    assert restored == 3
+    assert restored == 5
 
     # Second refund is a no-op
     refund_job_credit(creator["user"]["id"], job_id)
-    assert client.get("/billing/me", headers=headers).json()["billing"]["credits_remaining"] == 3
+    assert client.get("/billing/me", headers=headers).json()["billing"]["credits_remaining"] == 5
 
 
 def test_exhausted_credits_return_402_then_grant(client: TestClient):
@@ -106,7 +106,7 @@ def test_exhausted_credits_return_402_then_grant(client: TestClient):
     creator = _register(client, "creator@example.com")
     headers = _auth(creator)
 
-    for i in range(3):
+    for i in range(5):
         res = client.post(
             "/jobs",
             json={"text": f"hello world drama story number {i} for exhausting credits", "kind": "drama"},
@@ -177,4 +177,41 @@ def test_trial_only_once(client: TestClient):
     assert ensure_trial(uid) is None
     me = client.get("/billing/me", headers=_auth(creator)).json()
     assert me["billing"]["plan_code"] == "trial"
-    assert me["billing"]["credits_remaining"] == 3
+    assert me["billing"]["credits_remaining"] == 5
+
+
+def test_referral_grants_inviter_and_invitee(client: TestClient):
+    _register(client, "admin@example.com")
+    inviter = _register(client, "inviter@example.com")
+    me = client.get("/billing/me", headers=_auth(inviter)).json()
+    code = me["invite"]["code"]
+    assert code
+    assert "/register?ref=" in me["invite"]["url"]
+    assert me["billing"]["credits_remaining"] == 5
+
+    invitee = client.post(
+        "/auth/register",
+        json={
+            "email": "invitee@example.com",
+            "password": "password1",
+            "display_name": "invitee",
+            "invite_code": code,
+        },
+    )
+    assert invitee.status_code == 201, invitee.text
+    assert invitee.json()["user"]["billing"]["credits_remaining"] == 6
+
+    after = client.get("/billing/me", headers=_auth(inviter)).json()
+    assert after["billing"]["credits_remaining"] == 7
+    assert after["invite"]["referred_count"] == 1
+
+    again = client.post(
+        "/auth/register",
+        json={
+            "email": "other@example.com",
+            "password": "password1",
+            "invite_code": code,
+        },
+    )
+    assert again.status_code == 201
+    assert client.get("/billing/me", headers=_auth(inviter)).json()["invite"]["referred_count"] == 2

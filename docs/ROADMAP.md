@@ -22,7 +22,7 @@ Studio register/login, Cloudflare D1 users (`D1_WORKER_URL`), job ownership, use
 
 ## Billing (trial + manual plans)
 
-- **Shipped with billing PR:** trial 3 credits / 14 days on creator register; 1 credit per HTTP job (hold + refund on failed); plans `starter`/`pro`; pending bank-transfer orders; admin grant/approve. Contract: [BILLING.md](BILLING.md).
+- **Shipped with billing PR:** trial 5 credits / 14 days on creator register; 1 credit per HTTP job (hold + refund on failed); plans `starter`/`pro`; pending bank-transfer orders; admin grant/approve; invite-friend credits. Contract: [BILLING.md](BILLING.md).
 - **Later (asked):** SePay / VietQR / Stripe webhooks, invoices, kind-gated SKUs.
 
 ## P0 — shipped

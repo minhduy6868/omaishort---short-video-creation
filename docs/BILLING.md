@@ -35,7 +35,7 @@ Race: credits are checked and held in one DB transaction before the job row is r
 
 | `code` | Name | Credits | Period | `price_vnd` (seed) | Who gets it |
 | --- | --- | --- | --- | --- | --- |
-| `trial` | Dùng thử | 3 | 14 days | 0 | Auto on `creator` register, **once per account** |
+| `trial` | Dùng thử | 5 | 14 days | 0 | Auto on `creator` register, **once per account** |
 | `starter` | Starter | 20 | 30 days | 199000 | Checkout → admin `paid` |
 | `pro` | Pro | 60 | 30 days | 499000 | Checkout → admin `paid` |
 
@@ -68,6 +68,8 @@ Expired or zero credits → `POST /jobs` returns **402** with billing snapshot (
 | `admin_grant` | +N | Operator grant |
 | `plan_activate` | +N (set remaining to plan credits on new sub) | Order marked `paid` / activate |
 | `expire` | 0 or note-only | Optional audit when marking expired |
+| `referral_inviter` | +2 (seed) | Friend signed up with this user's invite link |
+| `referral_invitee` | +1 (seed) | New account used an invite code |
 
 `job_id` is unique when set (one hold per job).
 
@@ -82,8 +84,20 @@ Expired or zero credits → `POST /jobs` returns **402** with billing snapshot (
 | Pay | Operator `PATCH /admin/billing/orders/{id}` → `paid` runs `activate_plan`. |
 | Reject | Operator sets `rejected`; no credits. |
 | One pending | At most one `pending` order per user; second checkout returns 409. |
+| TTL | Pending expires after `BILLING_ORDER_TTL_MINUTES` (default 30). Studio shows a countdown; `/billing/me` and checkout mark the row `expired`. User buys again with **Đăng ký gói** — no extra screen. |
 
 Bank instructions for creators live in setting `billing_transfer_note` (default Vietnamese copy). No card capture in v1.
+
+International **display-only** rails (same pending order; operator still marks `paid`):
+
+| Rail | Setting / env | Rule |
+| --- | --- | --- |
+| PayPal | `billing_paypal_email` / `BILLING_PAYPAL_EMAIL` | Studio shows a **PayPal** option. Click opens hosted `_xclick` with **USD amount filled** (`BILLING_VND_PER_USD`, default 25000). This is **not** Connect-with-PayPal / Google-style OAuth (needs a PayPal REST app). |
+| USDT | `billing_usdt_bep20` / `BILLING_USDT_BEP20` | **BEP20 / BSC only.** QR is EIP-681 USDT transfer with amount. Wrong network (ERC20/TRC20) is unrecoverable. |
+
+Checkout UI: three options (bank / PayPal / USDT). Details appear **after** the user picks one. Each option carries the order amount.
+
+Do not auto-activate from a pasted tx hash or a PayPal screenshot.
 
 ---
 
@@ -139,7 +153,7 @@ Use the same shape for expired trial (`detail`: `trial expired` or `subscription
 ## 7. Studio
 
 - Shell / account: show trial or paid remaining credits.
-- Account: plan table + checkout CTA + transfer note when an order is pending.
+- Account: plan table + checkout CTA + transfer note when an order is pending + invite share link.
 - Admin tab **Gói & đơn**: overview, grant, approve/reject orders, edit plan price/credits/active.
 - Create job: surface 402 with link to Account (do not fail silently).
 
@@ -152,13 +166,27 @@ Use the same shape for expired trial (`detail`: `trial expired` or `subscription
 - VietQR image URL from bank BIN + account settings (`img.vietqr.io`).
 - Admin bank settings: `PUT /admin/billing/settings`. Revenue: `paid_revenue_vnd` on overview (paid orders only).
 
-Still out of scope: Stripe/PayPal, VAT invoices, team seats, auto-renew without a new order.
+---
+
+## 9. Invite friends
+
+Share URL is `{PUBLIC_WEB_ORIGIN}/register?ref={invite_code}` (Account page copy/share). Google signup reads the same code from a short-lived cookie set on `/auth/google/start?invite=`.
+
+| Rule | Value (seed) |
+| --- | --- |
+| Inviter bonus | +2 credits (`REFERRAL_INVITER_CREDITS`) |
+| Invitee bonus | +1 credit on top of trial 5 (`REFERRAL_INVITEE_CREDITS`) |
+| Cap | 50 successful invites per inviter (`REFERRAL_MAX_PER_USER`) |
+| Once | `users.referred_by` is set; a second code does nothing |
+
+Still out of scope: Stripe Billing, PayPal Checkout REST / webhooks, on-chain USDT watchers, VAT invoices, team seats, auto-renew without a new order.
 
 ---
 
-## 9. Acceptance
+## 10. Acceptance
 
-- Register creator → trial 3 credits, ~14 day `ends_at`.
+- Register creator → trial 5 credits, ~14 day `ends_at`.
+- Invite URL `/register?ref=CODE` (Account → copy/share). Inviter +2, invitee +1; cap 50 per inviter.
 - Operator / CLI create jobs without credit errors.
 - Hold on create; refund on failed; second refund is no-op.
 - Exhausted credits → 402; admin grant restores create.

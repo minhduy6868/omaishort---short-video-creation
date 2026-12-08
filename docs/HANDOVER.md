@@ -79,7 +79,7 @@ Trong **GitHub Repo → Settings → Secrets and variables → Actions**:
 1. Tải `omaishort-win-x64.zip` từ trang chủ và **giải nén** ra một thư mục (vd `C:\omaishort\`).
 2. Bấm đúp **`Omaishort.bat`** (không cần cài Python, Node, FFmpeg hay PostgreSQL).
 3. Cửa sổ Studio tự mở tại `http://127.0.0.1:8765/work`.
-4. **Đăng ký / Đăng nhập:** tài khoản, gói dùng thử (3 credit) và lịch sử job tự đồng bộ lên Cloudflare D1.
+4. **Đăng ký / Đăng nhập:** tài khoản, gói dùng thử (5 credit) và lịch sử job tự đồng bộ lên Cloudflare D1.
 5. **Tạo video:** chọn **Drama / News / Kiến thức** → dán kịch bản hoặc URL (có thể tải 1 video mẫu vào mục **Dịch ngược video mẫu** để bóc nhịp cắt & tạo `VIDEO.md` rồi áp dụng) → bấm tạo video → tải MP4 1080×1920 lưu ngay trên máy.
 
 ---

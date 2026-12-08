@@ -1333,6 +1333,113 @@ button:disabled {
   margin-top: auto;
 }
 
+.ticket-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.ticket-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 36px;
+  padding: 6px 10px;
+}
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: color-mix(in srgb, var(--ink) 28%, transparent);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.ticket-overlay {
+  z-index: 80;
+}
+
+.ticket-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(560px, 100%);
+  max-height: min(88vh, 920px);
+  overflow: auto;
+  padding: 24px;
+  background: var(--surface-0);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.ticket-dialog-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.ticket-dialog-head h2 {
+  margin: 0;
+  font-size: 18px;
+}
+
+.ticket-dialog form,
+.ticket-dialog .ticket-reply {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 10px;
+}
+
+.ticket-dialog .ticket-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 4px;
+}
+
+.ticket-dialog .ticket-form-actions button {
+  width: auto;
+  align-self: flex-end;
+}
+
+.ticket-dialog :is(input, select, textarea):focus,
+.ticket-dialog :is(input, select, textarea):focus-visible,
+.ticket-dialog :is(input, select, textarea):invalid,
+.support-form :is(input, select, textarea):focus,
+.support-form :is(input, select, textarea):focus-visible,
+.support-form :is(input, select, textarea):invalid {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--line);
+}
+
+.confirm-dialog {
+  position: relative;
+  z-index: 1;
+  width: min(420px, 100%);
+  padding: 24px;
+  background: var(--surface-0);
+  color: var(--ink);
+  pointer-events: auto;
+}
+
+.confirm-dialog h2 {
+  margin: 0 0 8px;
+  font-size: 20px;
+}
+
+.confirm-dialog .ticket-actions {
+  margin-top: 16px;
+  justify-content: flex-end;
+}
+
 .provider-card-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

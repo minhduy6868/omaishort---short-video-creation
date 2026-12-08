@@ -41,10 +41,14 @@ import {
   PageHeader,
   ProgressBar,
   StatusPill,
+  orderStatusLabel,
   progressCopy,
   progressFromJob,
   stageLabel,
+  ticketStatusLabel,
+  toneForOrderStatus,
   toneForStatus,
+  toneForTicketStatus,
 } from "../components";
 import { useNav } from "../nav";
 import { useSession } from "../session";
@@ -125,6 +129,8 @@ export function AdminPage() {
     bank_account: "",
     bank_holder: "",
     bank_bin: "",
+    paypal_email: "",
+    usdt_bep20: "",
     transfer_note: "",
   });
   const [newPlan, setNewPlan] = useState({
@@ -178,6 +184,8 @@ export function AdminPage() {
         bank_account: bill.bank?.bank_account || "",
         bank_holder: bill.bank?.bank_holder || "",
         bank_bin: bill.bank?.bank_bin || "",
+        paypal_email: bill.bank?.paypal_email || "",
+        usdt_bep20: bill.bank?.usdt_bep20 || "",
         transfer_note: bill.transfer_note || "",
       });
     } catch (err) {
@@ -602,6 +610,17 @@ export function AdminPage() {
               value={bankForm.bank_bin}
               onChange={(e) => setBankForm((p) => ({ ...p, bank_bin: e.target.value }))}
             />
+            <input
+              placeholder="PayPal email"
+              value={bankForm.paypal_email}
+              onChange={(e) => setBankForm((p) => ({ ...p, paypal_email: e.target.value }))}
+            />
+            <input
+              placeholder="USDT BEP20 (0x…)"
+              value={bankForm.usdt_bep20}
+              onChange={(e) => setBankForm((p) => ({ ...p, usdt_bep20: e.target.value }))}
+              style={{ minWidth: "28em" }}
+            />
           </div>
           <label>
             Nội dung hướng dẫn CK
@@ -887,7 +906,7 @@ export function AdminPage() {
                   className={orderFilter === id ? "active" : undefined}
                   onClick={() => setOrderFilter(id)}
                 >
-                  {id}
+                  {id === "all" ? "Tất cả" : orderStatusLabel(id)}
                 </button>
               ))}
             </div>
@@ -916,8 +935,8 @@ export function AdminPage() {
                     <td>{order.amount_vnd.toLocaleString("vi-VN")}</td>
                     <td>
                       <StatusPill
-                        label={order.status}
-                        tone={order.status === "paid" ? "done" : order.status === "pending" ? "running" : "failed"}
+                        label={orderStatusLabel(order.status)}
+                        tone={toneForOrderStatus(order.status)}
                       />
                     </td>
                     <td>{formatDate(order.created_at)}</td>
@@ -1001,7 +1020,7 @@ export function AdminPage() {
                     <td>{t.category}</td>
                     <td>{t.subject}</td>
                     <td>
-                      <StatusPill label={t.status} tone={t.status === "closed" ? "done" : "running"} />
+                      <StatusPill label={ticketStatusLabel(t.status)} tone={toneForTicketStatus(t.status)} />
                     </td>
                     <td>
                       <button
@@ -1045,9 +1064,38 @@ export function AdminPage() {
                     <strong>{m.author_role}</strong> · {formatDate(m.created_at)}
                     <br />
                     {m.body}
+                    {m.image_url ? (
+                      <>
+                        <br />
+                        <img src={mediaUrl(m.image_url)} alt="" style={{ maxWidth: "100%", marginTop: 8 }} />
+                      </>
+                    ) : null}
                   </p>
                 ))}
               </div>
+              <label>
+                Trạng thái
+                <select
+                  value={supportDetail.ticket.status}
+                  disabled={busy}
+                  onChange={(event) => {
+                    const next = event.target.value;
+                    setBusy(true);
+                    void patchAdminSupportTicket(supportDetail.ticket.id, next)
+                      .then(async () => {
+                        setSupportDetail(await readSupportTicket(supportDetail.ticket.id));
+                        return refreshAll();
+                      })
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  <option value="pending">Chờ xử lý</option>
+                  <option value="in_progress">Đang xử lý</option>
+                  <option value="waiting_user">Chờ người dùng</option>
+                  <option value="resolved">Đã giải quyết</option>
+                  <option value="closed">Đã đóng</option>
+                </select>
+              </label>
               <textarea rows={3} value={supportReply} onChange={(e) => setSupportReply(e.target.value)} />
               <button
                 type="button"

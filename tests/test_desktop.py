@@ -61,6 +61,25 @@ def test_desktop_window_opens_the_studio_not_the_landing(monkeypatch) -> None:
     assert opened[0].endswith("/work"), "/ redirects to the /vi landing since fix/remake-ui"
 
 
+def test_desktop_serves_public_demo_and_font_license(tmp_path: Path) -> None:
+    (tmp_path / "index.html").write_text("<h1>Studio</h1>", encoding="utf-8")
+    for folder, filename, body in (
+        ("demo", "knowledge-history.mp4", b"demo-video"),
+        ("assets", "vietnamese.woff2", b"wOF2"),
+        ("font-licenses", "OFL.txt", b"SIL Open Font License"),
+    ):
+        (tmp_path / folder).mkdir()
+        (tmp_path / folder / filename).write_bytes(body)
+    application = FastAPI()
+    attach_studio(application, tmp_path)
+    with TestClient(application) as client:
+        assert client.get("/demo/knowledge-history.mp4").content == b"demo-video"
+        assert client.get("/assets/vietnamese.woff2").content == b"wOF2"
+        assert client.get("/font-licenses/OFL.txt").status_code == 200
+        assert client.get("/download").status_code == 200
+        assert client.get("/demo/../.env").status_code == 404
+
+
 def test_portable_mode_defaults_to_local_sqlite_and_generates_env(tmp_path: Path, monkeypatch) -> None:
     import omaishort.config as cfg
     from omaishort import db, desktop

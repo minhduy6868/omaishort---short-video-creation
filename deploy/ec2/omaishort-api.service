@@ -1,5 +1,5 @@
 [Unit]
-Description=omaishort FastAPI Backend Engine
+Description=omaishort Public Portal API (no video processing)
 After=network-online.target
 Wants=network-online.target
 
@@ -11,7 +11,8 @@ WorkingDirectory=__APP_DIR__
 Environment=PYTHONUNBUFFERED=1
 Environment=PYTHONPATH=__APP_DIR__/apps/api:__APP_DIR__/packages/schema
 EnvironmentFile=-__APP_DIR__/.env
-ExecStart=__APP_DIR__/apps/api/.venv/bin/uvicorn omaishort.main:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips=*
+# Force portal policy even when an older .env contains WEB_PORTAL_ONLY=0.
+ExecStart=/usr/bin/env WEB_PORTAL_ONLY=1 __APP_DIR__/apps/api/.venv/bin/uvicorn omaishort.main:app --host 127.0.0.1 --port 8765 --proxy-headers --forwarded-allow-ips=*
 Restart=always
 RestartSec=3
 LimitNOFILE=65536

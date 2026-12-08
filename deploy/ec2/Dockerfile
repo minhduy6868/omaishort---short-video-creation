@@ -5,6 +5,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONPATH=/app/apps/api:/app/packages/schema \
     API_HOST=0.0.0.0 \
     API_PORT=8765 \
+    WEB_PORTAL_ONLY=1 \
     DATA_DIR=/app/data
 
 RUN apt-get update && apt-get install -y --no-install-recommends \

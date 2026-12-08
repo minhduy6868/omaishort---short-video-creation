@@ -30,6 +30,7 @@ A change is out of product if it breaks any of these.
 8. Secrets stay in `.env`. CI never needs keys. Do not commit `data/jobs/` (demo MP4s live only in `docs/demo/`).
 9. HTTP jobs and `/files` are **per-user**. Studio register/login is required for the API. CLI jobs stay `user_id` null. Full contract: [AUTH.md](AUTH.md).
 10. Creator HTTP `POST /jobs` consumes **1 credit** (hold on create, refund on `failed`). Trial and paid plans: [BILLING.md](BILLING.md). Operator and CLI are not metered.
+11. Public web and EC2 are **portal-only**: introduction, static demos, accounts, billing and job history. EC2 entrypoints force `WEB_PORTAL_ONLY=1`; processing routes reject requests before parsing uploads, and startup does not resume video jobs. Video creation, AI Hubs, reference-video analysis and rendering run on the local Desktop Tool.
 
 ---
 

@@ -2,7 +2,7 @@ import { logout } from "./api";
 import { SITE_CONFIG } from "./config/site";
 import { useNav } from "./nav";
 import { useSession } from "./session";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 type NavLinkItem = {
   href: string;
@@ -77,6 +77,8 @@ export function Shell({ children }: { children: ReactNode }) {
   const { route, go } = useNav();
   const { user, setUser } = useSession();
   const webPortal = SITE_CONFIG.isWebPortal;
+  const [menuOpen, setMenuOpen] = useState(false);
+  useEffect(() => setMenuOpen(false), [route.name]);
   const current =
     route.name === "watch"
       ? "work"
@@ -100,13 +102,23 @@ export function Shell({ children }: { children: ReactNode }) {
             <span className="brand-mark" aria-hidden="true">O</span>
             <div>
               <p className="brand">omaishort</p>
-              <p className="brand-sub">{webPortal ? "Web Portal" : "Studio Console"}</p>
+              <p className="brand-sub">{webPortal ? "Tài khoản & tải ứng dụng" : "Studio trên máy"}</p>
             </div>
           </div>
+          <button
+            type="button"
+            className="ghost rail-toggle"
+            aria-controls="studio-navigation"
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            {menuOpen ? "Đóng menu" : "Menu"}
+          </button>
         </div>
 
+        <div id="studio-navigation" className={`rail-content${menuOpen ? " is-open" : ""}`}>
         <div className="rail-section">
-          <span className="rail-group-label">Navigation</span>
+          <span className="rail-group-label">Điều hướng</span>
           <nav>
             {visibleLinks.map((link) => (
               <a
@@ -128,7 +140,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
 
         <div className="rail-section">
-          <span className="rail-group-label">Public</span>
+          <span className="rail-group-label">Khám phá</span>
           <nav>
             <a href="/vi">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -166,6 +178,7 @@ export function Shell({ children }: { children: ReactNode }) {
             Đăng xuất
           </button>
         </div>
+        </div>
       </aside>
 
       <main className="workspace">
@@ -184,7 +197,7 @@ export function Shell({ children }: { children: ReactNode }) {
           <div className="topbar-status">
             <span className="topbar-badge">
               <span className="topbar-dot" aria-hidden="true" />
-              {webPortal ? "Web Portal" : "Local Engine"}
+              {webPortal ? "Cổng tài khoản" : "Chạy trên máy"}
             </span>
             {user?.role === "operator" ? (
               <button type="button" className="topbar-role topbar-role-btn" onClick={() => go("/admin")}>

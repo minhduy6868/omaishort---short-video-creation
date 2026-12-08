@@ -5,11 +5,14 @@
     "notes": "Bản dịch tiếng Việt chuẩn sản phẩm công nghệ."
   },
   "hero": {
-    "kicker": "Công cụ tạo video từ câu chuyện",
-    "title": "Biến mọi câu chuyện thành video ngắn",
-    "subtitle": "Dán kịch bản, URL tin tức, hoặc chủ đề. omaishort tạo video 1080×1920 với giọng đọc AI, hình ảnh và phụ đề karaoke.",
+    "kicker": "Studio video cho nhà sáng tạo",
+    "title": "Tạo video ngắn ngay trên máy bạn",
+    "subtitle": "Từ kịch bản, bài báo hoặc chủ đề đến MP4 1080×1920 có giọng đọc và phụ đề karaoke. Tải ứng dụng để bắt đầu.",
     "cta_primary": "Thử Studio",
-    "cta_secondary": "Xem cách hoạt động"
+    "cta_secondary": "Xem video mẫu",
+    "local_note": "Windows · Video lưu trên máy · Web dùng để giới thiệu và quản lý tài khoản",
+    "preview_label": "Phát video mẫu về Lý Thường Kiệt",
+    "download": "Tải cho Windows"
   },
   "features": {
     "kicker": "Ba định dạng",
@@ -59,30 +62,26 @@
   },
   "howItWorks": {
     "kicker": "Cách hoạt động",
-    "title": "Từ paste đến video trong bốn bước",
+    "title": "Ba bước để có video đầu tiên",
     "steps": [
       {
-        "title": "Dán nội dung",
-        "description": "Nhập kịch bản, URL tin tức, chủ đề, hoặc GitHub README."
+        "title": "Tải ứng dụng",
+        "description": "Giải nén bản Windows và mở Omaishort.bat."
       },
       {
-        "title": "AI phân tích và lên kế hoạch",
-        "description": "Engine xây dựng Character Bible và lên kịch bản theo 5 nhịp kịch tính."
+        "title": "Thêm nội dung",
+        "description": "Đăng nhập, dán kịch bản hoặc URL và chọn giọng đọc."
       },
       {
-        "title": "Tạo mọi thứ tự động",
-        "description": "Hình ảnh, giọng đọc, phụ đề karaoke và chuyển động — tất cả được lắp ráp tự động."
-      },
-      {
-        "title": "Tải video về",
-        "description": "Một file MP4 1080×1920 ở 30fps, sẵn sàng cho TikTok, Reels hoặc Shorts."
+        "title": "Duyệt và xuất video",
+        "description": "Chỉnh ảnh, lời đọc từng cảnh rồi xuất MP4 trên máy."
       }
     ]
   },
   "demo": {
     "kicker": "Xem thực tế",
     "title": "Video thật, render tại máy",
-    "subtitle": "Cả hai clip đều được render bằng CLI với kind=knowledge và --language vi.",
+    "subtitle": "Hai video kiến thức có giọng đọc tiếng Việt và phụ đề karaoke. Bấm phát để xem.",
     "items": [
       {
         "title": "Lịch sử — Lý Thường Kiệt",
@@ -120,38 +119,27 @@
     "title": "Câu hỏi thường gặp",
     "items": [
       {
-        "question": "omaishort là gì?",
-        "answer": "Một engine tạo video chạy local, biến câu chuyện, bài báo và chủ đề thành video ngắn 1080×1920 với giọng đọc AI, hình ảnh và phụ đề karaoke."
+        "question": "Có tạo video ngay trên web không?",
+        "answer": "Video được tạo bằng Desktop Tool trên máy của bạn. Website giới thiệu sản phẩm, cho xem demo và quản lý tài khoản, gói cước."
       },
       {
-        "question": "Có miễn phí không?",
-        "answer": "Engine miễn phí và mã nguồn mở. Một số tính năng (ElevenLabs TTS, Grok I2V, Gemini stills) cần API key riêng. Video cơ bản hoạt động không cần key với edge-tts và Pollinations."
+        "question": "Cần cài thêm Python hay FFmpeg không?",
+        "answer": "Không cần khi dùng bản Windows Portable. Tải ZIP, giải nén rồi mở Omaishort.bat."
       },
       {
-        "question": "Hỗ trợ ngôn ngữ nào?",
-        "answer": "Giọng đọc hỗ trợ tiếng Việt và tiếng Anh với nhiều giọng. Giao diện hỗ trợ tiếng Việt, tiếng Anh và tiếng Nhật."
+        "question": "Có cần Internet và API key không?",
+        "answer": "Đăng nhập, giọng đọc và các dịch vụ AI từ xa cần Internet. API key hoặc phiên đăng nhập tùy nhà cung cấp; chi phí và quota do nhà cung cấp quyết định."
       },
       {
-        "question": "Có cần API key không?",
-        "answer": "Không bắt buộc cho video cơ bản. Edge-tts cung cấp giọng đọc miễn phí, Pollinations tạo hình không cần key. Thêm key để dùng provider cao cấp như ElevenLabs, Gemini, hoặc Grok."
-      },
-      {
-        "question": "Định dạng video gì?",
-        "answer": "MP4 1080×1920 ở 30fps — định dạng video dọc chuẩn cho TikTok, Instagram Reels và YouTube Shorts."
-      },
-      {
-        "question": "Có dùng ảnh riêng được không?",
-        "answer": "Có. Upload ảnh khuôn mặt, địa điểm, ảnh editorial hoặc logo qua hệ thống đính kèm của Studio. Drama dùng face ref để giữ nhân vật nhất quán."
-      },
-      {
-        "question": "Chạy offline được không?",
-        "answer": "Engine chạy local. TTS và tạo hình cần internet trừ khi bạn chạy provider local (ComfyUI, Ollama). Render FFmpeg hoàn toàn offline."
+        "question": "Video được lưu ở đâu?",
+        "answer": "MP4 và các tệp dựng nằm trên ổ đĩa máy bạn. Tài khoản, credit và lịch sử được đồng bộ khi dùng bản kết nối cloud."
       }
     ]
   },
   "cta": {
-    "title": "Sẵn sàng tạo video ngắn đầu tiên?",
-    "subtitle": "Không cần tài khoản cloud. Chạy local với CLI, hoặc mở Studio.",
-    "button": "Mở Studio"
+    "title": "Bắt đầu với omaishort Desktop",
+    "subtitle": "Tải bản Windows, đăng nhập và tạo video ngay trên máy bạn.",
+    "button": "Quản lý tài khoản",
+    "download": "Tải cho Windows"
   }
 }

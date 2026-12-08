@@ -28,8 +28,8 @@
   --danger: #d4111e;
   --hero-from: #111111;
   --hero-to: #111111;
-  --font-display: "Space Grotesk", sans-serif;
-  --font-ui: "Space Grotesk", sans-serif;
+  --font-display: "Space Grotesk", "Segoe UI", Arial, sans-serif;
+  --font-ui: "Space Grotesk", "Segoe UI", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius: 6px;
   --radius-sm: 4px;
@@ -61,8 +61,8 @@
   --danger: #c62828;
   --hero-from: #1f2633;
   --hero-to: #4c5768;
-  --font-display: Manrope, sans-serif;
-  --font-ui: Manrope, sans-serif;
+  --font-display: "Manrope", "Segoe UI", Arial, sans-serif;
+  --font-ui: "Manrope", "Segoe UI", Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
   --radius: 22px;
   --radius-sm: 14px;
@@ -89,6 +89,8 @@ body,
 
 body {
   overflow-x: hidden;
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
 }
 
 button,

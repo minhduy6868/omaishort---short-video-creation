@@ -54,7 +54,7 @@ export function Header() {
 
         <div className="header-actions">
           <LanguageSwitcher />
-          <Link to="/work" className="header-cta">
+          <Link to="/account" className="header-cta">
             {t('nav.tryStudio')}
           </Link>
           <button

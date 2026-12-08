@@ -8,6 +8,7 @@ services:
     env_file:
       - ../../.env
     environment:
+      WEB_PORTAL_ONLY: "1"
       API_HOST: 0.0.0.0
       API_PORT: 8765
       DATA_DIR: /app/data

@@ -61,6 +61,7 @@ docker run -d \
   --memory "${MEM_LIMIT}" \
   --memory-swap 2g \
   --env-file "${APP_DIR}/.env" \
+  -e WEB_PORTAL_ONLY=1 \
   -e API_HOST=0.0.0.0 \
   -e API_PORT=8765 \
   -e DATA_DIR=/app/data \

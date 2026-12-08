@@ -1,5 +1,9 @@
 # Tài liệu bàn giao hệ thống — omaishort
 
+Website công khai và API EC2 chỉ phục vụ giới thiệu, demo có sẵn, tài khoản và gói cước. Docker Compose, script deploy Docker và systemd EC2 ép `WEB_PORTAL_ONLY=1`, kể cả khi `.env` cũ chưa đặt hoặc đặt `0`. API từ chối các tác vụ Desktop trước khi đọc body/upload: tạo/render job, sửa nội dung video, sinh ảnh, AI script, mở Hub và phân tích video mẫu. Portal không tự khởi động lại job dang dở. Dựng video chạy trên Desktop; metadata vẫn đồng bộ cloud.
+
+Sau deploy, `/health` phải trả `mode=portal`, `can_create_video=false`. Frontend trên hostname công khai luôn hiển thị portal và hướng người dùng tải Desktop Tool. Font Space Grotesk/Manrope được đóng gói kèm bộ ký tự tiếng Việt và giấy phép OFL, không cần tải Google Fonts khi mở ứng dụng.
+
 ## 1. Kiến trúc tổng thể (Cloud D1 + Local Desktop Engine)
 
 Hệ thống tách biệt rõ **dữ liệu tài khoản/nghiệp vụ trên Cloudflare** và **xử lý video nặng trên máy người dùng** để đạt chi phí server gần như **0đ** mà vẫn quản lý tập trung toàn bộ người dùng, gói cước, tín dụng và lịch sử dựng video:

@@ -42,6 +42,7 @@ from omaishort.auth import (
 )
 from omaishort.files import resolve_public_file
 from omaishort.pipeline import fill_missing_stills, regenerate_scene_still, rerender_job, run_job
+from omaishort.portal import DESKTOP_ONLY_MESSAGE, PortalPolicyMiddleware
 from omaishort.providers.elevenlabs_hub import ElevenLabsHubBody, load_status, update as update_elevenlabs
 from omaishort.providers.llm import llm_status
 from omaishort.providers.tts import list_voices
@@ -92,6 +93,9 @@ app.include_router(support.router)
 async def _credits_exhausted_handler(_request: Request, exc: CreditsExhausted) -> JSONResponse:
     return credits_exhausted_response(exc)
 app.add_middleware(
+    PortalPolicyMiddleware,
+)
+app.add_middleware(
     CORSMiddleware,
     allow_origins=config.cors_origins_list(),
     allow_credentials=True,
@@ -109,10 +113,7 @@ def _assert_desktop_render_allowed() -> None:
     if config.WEB_PORTAL_ONLY:
         raise HTTPException(
             status_code=403,
-            detail=(
-                "Trang web chỉ dùng để thống kê, quản lý tài khoản và mua gói. "
-                "Để tạo hoặc render video, vui lòng tải omaishort Desktop Tool và đăng nhập bằng tài khoản này."
-            ),
+            detail=DESKTOP_ONLY_MESSAGE,
         )
 
 

@@ -38,6 +38,7 @@ _UI_PAGES = (
     "/news",
     "/knowledge",
     "/account",
+    "/download",
     "/admin",
     "/support",
     "/privacy",
@@ -64,11 +65,12 @@ _UI_PAGES = (
 
 def attach_studio(application: FastAPI, dist: Path) -> None:
     index = dist / "index.html"
-    assets = dist / "assets"
     if not index.is_file():
         raise FileNotFoundError(f"Studio build missing: {index}. Run npm run build in apps/web.")
-    if assets.is_dir():
-        application.mount("/assets", StaticFiles(directory=assets), name="studio-assets")
+    for folder in ("assets", "demo", "font-licenses"):
+        public_dir = dist / folder
+        if public_dir.is_dir():
+            application.mount(f"/{folder}", StaticFiles(directory=public_dir), name=f"studio-{folder}")
 
     async def studio_index(_request: Request) -> FileResponse:
         return FileResponse(index)

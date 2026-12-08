@@ -1,5 +1,4 @@
 import { useTranslation } from 'react-i18next';
-import { Link } from 'react-router-dom';
 import { useScrollReveal } from '../../hooks/useScrollReveal';
 
 const KINDS = [
@@ -47,12 +46,6 @@ export function FeaturesSection() {
                   <p>{t(`features.${item.key}.description`)}</p>
                 </div>
 
-                <Link to={item.href} className="feature-card-link">
-                  <span>Mở trong Studio</span>
-                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                    <path d="M5 12h14m-6-6 6 6-6 6" />
-                  </svg>
-                </Link>
               </div>
             </article>
           ))}

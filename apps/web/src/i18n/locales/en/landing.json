@@ -5,11 +5,14 @@
     "notes": "Canonical English source translations."
   },
   "hero": {
-    "kicker": "Story Video Engine",
-    "title": "Turn any story into a short video",
-    "subtitle": "Paste a script, news URL, or topic. omaishort creates a 1080×1920 video with AI voiceover, generated stills, and karaoke captions.",
+    "kicker": "A video studio for creators",
+    "title": "Create short videos on your computer",
+    "subtitle": "Turn scripts, articles or topics into 1080×1920 MP4s with voiceover and karaoke captions. Download the app to get started.",
     "cta_primary": "Try the Studio",
-    "cta_secondary": "See how it works"
+    "cta_secondary": "Watch samples",
+    "local_note": "Windows · Files stay on your computer · Website for demos and account management",
+    "preview_label": "Play the Lý Thường Kiệt sample video",
+    "download": "Download for Windows"
   },
   "features": {
     "kicker": "Three Formats",
@@ -59,30 +62,26 @@
   },
   "howItWorks": {
     "kicker": "How It Works",
-    "title": "From paste to video in four steps",
+    "title": "Three steps to your first video",
     "steps": [
       {
-        "title": "Paste your content",
-        "description": "Drop in a script, news article URL, topic, or GitHub README."
+        "title": "Download the app",
+        "description": "Extract the Windows ZIP and open Omaishort.bat."
       },
       {
-        "title": "AI analyzes and plans",
-        "description": "The engine builds a Character Bible and plans scenes across five dramatic beats."
+        "title": "Add your content",
+        "description": "Sign in, paste a script or URL and choose a voice."
       },
       {
-        "title": "Generate everything",
-        "description": "Stills, voiceover, karaoke captions, and motion — all assembled automatically."
-      },
-      {
-        "title": "Download your short",
-        "description": "One 1080×1920 MP4 at 30fps, ready for TikTok, Reels, or Shorts."
+        "title": "Review and export",
+        "description": "Edit each scene, then export the MP4 on your computer."
       }
     ]
   },
   "demo": {
     "kicker": "See It In Action",
     "title": "Real videos, rendered locally",
-    "subtitle": "Both clips are actual CLI renders using kind=knowledge and --language vi.",
+    "subtitle": "Two Knowledge samples with Vietnamese narration and karaoke captions. Press play to watch.",
     "items": [
       {
         "title": "History — Lý Thường Kiệt",
@@ -120,38 +119,27 @@
     "title": "Frequently asked questions",
     "items": [
       {
-        "question": "What is omaishort?",
-        "answer": "A local-first video engine that turns stories, news articles, and topics into 1080×1920 short videos with AI voiceover, generated stills, and karaoke captions."
+        "question": "Can I create a video on this website?",
+        "answer": "Videos are created in the Desktop Tool on your computer. The website provides product information, demos, account management and plans."
       },
       {
-        "question": "Is it free?",
-        "answer": "The engine is free and open source. Some features (ElevenLabs TTS, Grok I2V, Gemini stills) require their own API keys. Basic videos work with zero keys using edge-tts and Pollinations."
+        "question": "Do I need to install Python or FFmpeg?",
+        "answer": "The Windows Portable release includes both. Download the ZIP, extract it and open Omaishort.bat."
       },
       {
-        "question": "What languages are supported?",
-        "answer": "Video voiceover supports Vietnamese and English with multiple voice options. The UI supports Vietnamese, English, and Japanese."
+        "question": "Do I need Internet access and API keys?",
+        "answer": "Sign-in, voice services and remote AI providers need Internet access. Keys or a provider session may be required; availability, charges and quotas depend on the provider."
       },
       {
-        "question": "Do I need cloud API keys?",
-        "answer": "Not for basic videos. Edge-tts provides free voiceover, and Pollinations generates stills without a key. Add keys for premium providers like ElevenLabs, Gemini, or Grok."
-      },
-      {
-        "question": "What video format does it produce?",
-        "answer": "1080×1920 MP4 at 30fps — the standard vertical short format for TikTok, Instagram Reels, and YouTube Shorts."
-      },
-      {
-        "question": "Can I use my own images?",
-        "answer": "Yes. Upload face references, location photos, editorial images, or logos through the Studio attachment system. Drama uses face refs for character consistency."
-      },
-      {
-        "question": "Does it work offline?",
-        "answer": "The engine runs locally. TTS and image generation need internet unless you run local providers (ComfyUI, Ollama). FFmpeg rendering is fully offline."
+        "question": "Where are my videos stored?",
+        "answer": "MP4s and render files stay on your computer. Cloud-connected releases synchronize account details, credits and job history."
       }
     ]
   },
   "cta": {
-    "title": "Ready to create your first short?",
-    "subtitle": "No cloud account required. Run locally with the CLI, or open the Studio.",
-    "button": "Open the Studio"
+    "title": "Start with omaishort Desktop",
+    "subtitle": "Download the Windows app, sign in and create videos on your computer.",
+    "button": "Manage account",
+    "download": "Download for Windows"
   }
 }

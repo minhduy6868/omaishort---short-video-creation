@@ -55,7 +55,9 @@ export default function App() {
   if (route.name === "account") page = <AccountPage />;
   if (route.name === "support") page = <SupportPage />;
   if (route.name === "admin") page = <AdminPage />;
-  if (route.name === "watch") page = <JobPage key={route.id} id={route.id} />;
+  if (route.name === "watch") {
+    page = SITE_CONFIG.isWebPortal ? <DesktopToolPage /> : <JobPage key={route.id} id={route.id} />;
+  }
 
   return <Shell>{page}</Shell>;
 }

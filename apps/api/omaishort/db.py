@@ -297,6 +297,8 @@ def init_db() -> None:
                 _ensure_column(conn, "payment_orders", col, ddl)
             _ensure_column(conn, "users", "google_sub", "TEXT")
             _ensure_column(conn, "users", "email_verified", "INTEGER DEFAULT 0")
+            _ensure_column(conn, "users", "invite_code", "TEXT")
+            _ensure_column(conn, "users", "referred_by", "TEXT")
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS admin_audit_log (
@@ -392,6 +394,15 @@ def init_db() -> None:
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_support_status ON support_tickets(status, created_at)"
             )
+            _ensure_column(conn, "support_tickets", "priority", "TEXT")
+            _ensure_column(conn, "support_messages", "image_rel", "TEXT")
+            conn.execute(
+                _sql("UPDATE support_tickets SET priority = 'normal' WHERE priority IS NULL OR priority = ''")
+            )
+            conn.execute(_sql("UPDATE support_tickets SET status = 'pending' WHERE status = 'open'"))
+            conn.execute(
+                _sql("UPDATE support_tickets SET status = 'waiting_user' WHERE status = 'answered'")
+            )
             _seed_plans(conn)
             _seed_billing_settings(conn)
             conn.commit()
@@ -462,6 +473,19 @@ def _seed_billing_settings(conn) -> None:
     )
     _seed_setting(
         conn,
+        "billing_paypal_email",
+        getattr(cfg, "BILLING_PAYPAL_EMAIL", "") or "caongao999@gmail.com",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
+        "billing_usdt_bep20",
+        getattr(cfg, "BILLING_USDT_BEP20", "")
+        or "0x5707a31EB17B995911e0D058E3ee144812Bb303e",
+        fill_if_empty=True,
+    )
+    _seed_setting(
+        conn,
         "support_email",
         getattr(cfg, "SUPPORT_EMAIL", "") or "thambtl.23it@vku.udn.vn",
         fill_if_empty=True,
@@ -478,7 +502,7 @@ DEFAULT_PLANS: list[dict[str, Any]] = [
     {
         "code": "trial",
         "name": "Dùng thử",
-        "credits": 3,
+        "credits": 5,
         "period_days": 14,
         "price_vnd": 0,
         "active": 1,
@@ -512,6 +536,27 @@ def _seed_plans(conn) -> None:
             _sql("SELECT code FROM plans WHERE code = ?"), (plan["code"],)
         ).fetchone()
         if existing:
+            if plan["code"] == "trial" and int(plan["credits"]) >= 5:
+                conn.execute(
+                    _sql(
+                        "UPDATE plans SET credits = ?, updated_at = ? WHERE code = 'trial' AND credits < ?"
+                    ),
+                    (plan["credits"], now, plan["credits"]),
+                )
+                conn.execute(
+                    _sql(
+                        """
+                        UPDATE subscriptions
+                        SET credits_remaining = credits_remaining + (? - credits_total),
+                            credits_total = ?,
+                            updated_at = ?
+                        WHERE plan_code = 'trial'
+                          AND credits_total < ?
+                          AND status IN ('trial', 'active')
+                        """
+                    ),
+                    (plan["credits"], plan["credits"], now, plan["credits"]),
+                )
             continue
         conn.execute(
             _sql(
@@ -806,6 +851,39 @@ def create_user(
     row = get_user_by_id(user_id)
     assert row
     return row
+
+
+def get_user_by_invite_code(code: str) -> dict[str, Any] | None:
+    raw = (code or "").strip().upper()
+    if not raw:
+        return None
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM users WHERE upper(invite_code) = ? LIMIT 1"),
+                (raw,),
+            ).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def count_referred(inviter_id: str) -> int:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT COUNT(*) FROM users WHERE referred_by = ?"),
+                (inviter_id,),
+            ).fetchone()
+            if row is None:
+                return 0
+            if isinstance(row, dict):
+                return int(next(iter(row.values())))
+            return int(row[0])
+        finally:
+            conn.close()
 
 
 def get_user_by_id(user_id: str) -> dict[str, Any] | None:
@@ -1593,6 +1671,7 @@ def grant_credits_atomic(
     ledger_id: str,
     note: str | None = None,
     extend_days: int | None = None,
+    reason: str = "admin_grant",
 ) -> dict[str, Any]:
     now = _now()
     with _lock:
@@ -1651,7 +1730,7 @@ def grant_credits_atomic(
                     VALUES (?, ?, ?, ?, ?, ?, ?)
                     """
                 ),
-                (ledger_id, user_id, None, credits, "admin_grant", note, now),
+                (ledger_id, user_id, None, credits, reason, note, now),
             )
             conn.commit()
             sub.update(fields)
@@ -2375,6 +2454,7 @@ def create_support_ticket(
     first_message: str,
     message_id: str,
     author_role: str,
+    priority: str = "normal",
 ) -> dict[str, Any]:
     now = _now()
     with _lock:
@@ -2384,11 +2464,11 @@ def create_support_ticket(
                 _sql(
                     """
                     INSERT INTO support_tickets (
-                        id, user_id, category, subject, status, created_at, updated_at, closed_at
-                    ) VALUES (?, ?, ?, ?, 'open', ?, ?, NULL)
+                        id, user_id, category, subject, status, priority, created_at, updated_at, closed_at
+                    ) VALUES (?, ?, ?, ?, 'pending', ?, ?, ?, NULL)
                     """
                 ),
-                (ticket_id, user_id, category, subject, now, now),
+                (ticket_id, user_id, category, subject, priority, now, now),
             )
             conn.execute(
                 _sql(
@@ -2483,6 +2563,7 @@ def add_support_message(
     author_id: str,
     author_role: str,
     body: str,
+    image_rel: str | None = None,
 ) -> dict[str, Any]:
     now = _now()
     with _lock:
@@ -2492,11 +2573,11 @@ def add_support_message(
                 _sql(
                     """
                     INSERT INTO support_messages (
-                        id, ticket_id, author_id, author_role, body, created_at
-                    ) VALUES (?, ?, ?, ?, ?, ?)
+                        id, ticket_id, author_id, author_role, body, created_at, image_rel
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
                     """
                 ),
-                (message_id, ticket_id, author_id, author_role, body, now),
+                (message_id, ticket_id, author_id, author_role, body, now, image_rel),
             )
             conn.execute(
                 _sql("UPDATE support_tickets SET updated_at = ? WHERE id = ?"),
@@ -2526,3 +2607,45 @@ def update_support_ticket(ticket_id: str, **fields: Any) -> dict[str, Any] | Non
         finally:
             conn.close()
     return get_support_ticket(ticket_id)
+
+
+def get_support_message(message_id: str) -> dict[str, Any] | None:
+    with _lock:
+        conn = connect()
+        try:
+            row = conn.execute(
+                _sql("SELECT * FROM support_messages WHERE id = ?"),
+                (message_id,),
+            ).fetchone()
+            return _row(row)
+        finally:
+            conn.close()
+
+
+def update_support_message(message_id: str, **fields: Any) -> dict[str, Any] | None:
+    if not fields:
+        return get_support_message(message_id)
+    assignments = ", ".join(f"{k} = ?" for k in fields)
+    values = list(fields.values()) + [message_id]
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(_sql(f"UPDATE support_messages SET {assignments} WHERE id = ?"), values)
+            conn.commit()
+        finally:
+            conn.close()
+    return get_support_message(message_id)
+
+
+def delete_support_ticket(ticket_id: str) -> None:
+    with _lock:
+        conn = connect()
+        try:
+            conn.execute(_sql("DELETE FROM support_messages WHERE ticket_id = ?"), (ticket_id,))
+            conn.execute(_sql("DELETE FROM support_tickets WHERE id = ?"), (ticket_id,))
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
+        finally:
+            conn.close()

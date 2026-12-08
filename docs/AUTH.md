@@ -326,6 +326,20 @@ One page. No new React router, no UI library.
 - `fetch` always `credentials: "include"`. On 401, drop the in-memory user and show login.
 - Stills still use `dataFileUrl()` → `/files/...` (cookie authenticates the GET).
 
+### 9.1 Support tickets (owner)
+
+Statuses: `pending` → `in_progress` → `waiting_user` → `resolved` → `closed`. Legacy `open`/`answered` map to `pending`/`waiting_user`.
+
+| Status | User edit | User delete | User extra message |
+| --- | --- | --- | --- |
+| `pending` | Title, body, category | Yes | Yes |
+| `in_progress` | No (original frozen) | No | Yes |
+| `waiting_user` | No | No | Reply + optional image |
+| `resolved` | Confirm (`closed`) or reopen (`pending`) | No | No |
+| `closed` | View history only | No | No |
+
+Operator may set any status. Operator reply on `pending`/`in_progress` moves the ticket to `waiting_user`. User reply on `waiting_user` moves it to `in_progress`.
+
 ---
 
 ## 10. Out of scope

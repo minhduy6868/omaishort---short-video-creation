@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   checkChatgptSession,
+  cancelBillingOrder,
   checkoutPlan,
   deleteAttachment,
   listAttachments,
@@ -20,13 +21,22 @@ import {
   type ElevenLabsHub,
   type ProviderStatus,
 } from "../api";
-import { CounterCard, PageHeader, StatusPill } from "../components";
+import { CounterCard, PageHeader, StatusPill, orderStatusLabel, toneForOrderStatus } from "../components";
 import { SITE_CONFIG } from "../config/site";
 import { useNav } from "../nav";
 import { useSession } from "../session";
 
 function formatVnd(amount: number): string {
   return new Intl.NumberFormat("vi-VN", { style: "currency", currency: "VND", maximumFractionDigits: 0 }).format(amount);
+}
+
+function formatRemain(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const s = total % 60;
+  if (h > 0) return `${h}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  return `${m}:${String(s).padStart(2, "0")}`;
 }
 
 function chips(status: ProviderStatus): { id: string; on: boolean; label: string }[] {
@@ -63,6 +73,17 @@ function formatDate(value: string): string {
   }).format(date);
 }
 
+function inviteShareUrl(invite: { code?: string | null; url?: string | null } | undefined): string | null {
+  const code =
+    (invite?.code || "").trim().toUpperCase() ||
+    (invite?.url || "").split("ref=").pop()?.split("&")[0]?.trim().toUpperCase() ||
+    "";
+  if (!code) return invite?.url || null;
+  const origin = typeof window !== "undefined" ? window.location.origin : "";
+  if (!origin) return invite?.url || null;
+  return `${origin}/register?ref=${code}`;
+}
+
 function ledgerReasonLabel(reason: string): string {
   switch (reason) {
     case "trial_grant":
@@ -75,6 +96,10 @@ function ledgerReasonLabel(reason: string): string {
       return "Kích hoạt gói";
     case "admin_grant":
       return "Admin cộng thêm";
+    case "referral_inviter":
+      return "Thưởng mời bạn";
+    case "referral_invitee":
+      return "Thưởng từ lời mời";
     default:
       return reason;
   }
@@ -90,6 +115,10 @@ export function AccountPage() {
   const [plans, setPlans] = useState<BillingPlan[]>([]);
   const [billingBusy, setBillingBusy] = useState(false);
   const [billingMessage, setBillingMessage] = useState<string | null>(null);
+  const [payMethod, setPayMethod] = useState<"bank" | "paypal" | "usdt" | null>(null);
+  const [remainMs, setRemainMs] = useState<number | null>(null);
+  const [inviteCopied, setInviteCopied] = useState(false);
+  const expiredRefreshFor = useRef<string | null>(null);
   const [chatgptOpening, setChatgptOpening] = useState(false);
   const [chatgptChecking, setChatgptChecking] = useState(false);
   const [chatgptMessage, setChatgptMessage] = useState<string | null>(null);
@@ -126,6 +155,35 @@ export function AccountPage() {
       })
       .catch((err) => setHubMessage(err instanceof Error ? err.message : "Không đọc được ElevenLabs"));
   }, [webPortal]);
+
+  const pendingExpires = billingMe?.pending_order?.expires_at || null;
+
+  useEffect(() => {
+    if (!pendingExpires) {
+      setRemainMs(null);
+      return;
+    }
+    const tick = () => {
+      setRemainMs(Math.max(0, new Date(pendingExpires).getTime() - Date.now()));
+    };
+    tick();
+    const id = window.setInterval(tick, 1000);
+    return () => window.clearInterval(id);
+  }, [pendingExpires]);
+
+  useEffect(() => {
+    const pendingId = billingMe?.pending_order?.id;
+    if (!pendingId || remainMs !== 0) return;
+    if (expiredRefreshFor.current === pendingId) return;
+    expiredRefreshFor.current = pendingId;
+    void readBillingMe().then((me) => {
+      setBillingMe(me);
+      if (!me.pending_order) {
+        setPayMethod(null);
+        setBillingMessage("Đơn đã hết hạn và bị hủy. Chọn gói bên dưới rồi bấm Đăng ký gói.");
+      }
+    });
+  }, [remainMs, billingMe?.pending_order?.id]);
 
   useEffect(() => {
     if (webPortal) return;
@@ -241,6 +299,51 @@ export function AccountPage() {
                 }
               />
             </div>
+            {inviteShareUrl(billingMe?.invite) ? (
+              <div className="panel" style={{ marginTop: 12 }}>
+                <p className="card-title">Mời bạn bè — thêm lượt tạo</p>
+                <p className="meta">
+                  Gói miễn phí là <strong>5 video</strong>. Mỗi bạn đăng ký bằng link của bạn, bạn được{" "}
+                  <strong>+{billingMe?.invite?.inviter_credits ?? 2}</strong> lượt; bạn đó được thêm{" "}
+                  <strong>+{billingMe?.invite?.invitee_credits ?? 1}</strong>. Đã mời {billingMe?.invite?.referred_count ?? 0} người.
+                </p>
+                <p className="meta">
+                  Link: <code>{inviteShareUrl(billingMe?.invite)}</code>
+                </p>
+                <div className="hub-actions" style={{ flexWrap: "wrap" }}>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const url = inviteShareUrl(billingMe?.invite);
+                      if (!url) return;
+                      void navigator.clipboard.writeText(url).then(() => {
+                        setInviteCopied(true);
+                        window.setTimeout(() => setInviteCopied(false), 2000);
+                      });
+                    }}
+                  >
+                    {inviteCopied ? "Đã copy" : "Copy link mời"}
+                  </button>
+                  {"share" in navigator ? (
+                    <button
+                      type="button"
+                      className="ghost"
+                      onClick={() => {
+                        const url = inviteShareUrl(billingMe?.invite);
+                        if (!url) return;
+                        void navigator.share({
+                          title: "omaishort",
+                          text: "Tạo 5 video miễn phí trên omaishort — dùng link này để nhận thêm lượt.",
+                          url,
+                        });
+                      }}
+                    >
+                      Chia sẻ
+                    </button>
+                  ) : null}
+                </div>
+              </div>
+            ) : null}
             {billingMe?.pending_order ? (
               <div className="panel" style={{ marginTop: 8 }}>
                 <p className="card-title">Đơn đang chờ thanh toán</p>
@@ -248,29 +351,114 @@ export function AccountPage() {
                   Mã tham chiếu: <code>{billingMe.pending_order.reference_code || billingMe.pending_order.id}</code>
                   {" · "}
                   {billingMe.pending_order.plan_code} · {formatVnd(billingMe.pending_order.amount_vnd)}
+                  {billingMe.pending_order.amount_usd ? ` · ${billingMe.pending_order.amount_usd} USD` : ""}
                 </p>
                 <p className="meta">
-                  Nội dung CK (bắt buộc):{" "}
-                  <strong>{billingMe.pending_order.transfer_content || billingMe.pending_order.reference_code}</strong>
+                  Thời gian còn lại:{" "}
+                  <strong>{remainMs == null ? "…" : formatRemain(remainMs)}</strong>
+                  {" — "}hết giờ đơn tự hủy, chọn gói bên dưới để đăng ký lại.
                 </p>
-                {(billingMe.bank?.bank_name || billingMe.bank?.bank_account) && (
-                  <p className="meta">
-                    {billingMe.bank.bank_name || "Ngân hàng"} · STK {billingMe.bank.bank_account}
-                    {billingMe.bank.bank_holder ? ` · ${billingMe.bank.bank_holder}` : ""}
-                  </p>
-                )}
-                <p className="meta">{billingMe.transfer_note || billingMe.bank?.transfer_note}</p>
-                {billingMe.pending_order.qr_url ? (
-                  <p>
-                    <img
-                      src={billingMe.pending_order.qr_url}
-                      alt="VietQR"
-                      width={220}
-                      height={220}
-                      style={{ background: "#fff", borderRadius: 8 }}
-                    />
-                  </p>
-                ) : null}
+                <p className="meta">Chọn một phương thức — chỉ hiện hướng dẫn của cách đó. Số tiền đã gắn sẵn trên QR / PayPal.</p>
+                <div className="hub-actions" style={{ flexWrap: "wrap" }}>
+                  {(billingMe.pending_order.payment_methods || []).map((method) => (
+                    <button
+                      key={method.id}
+                      type="button"
+                      className={payMethod === method.id ? undefined : "ghost"}
+                      onClick={() => setPayMethod(method.id as "bank" | "paypal" | "usdt")}
+                    >
+                      {method.label} · {method.amount_label}
+                    </button>
+                  ))}
+                </div>
+                {(() => {
+                  const method = (billingMe.pending_order.payment_methods || []).find((m) => m.id === payMethod);
+                  if (!method) return <p className="meta">Chưa chọn phương thức.</p>;
+                  return (
+                    <div className="panel" style={{ marginTop: 8 }}>
+                      {method.id === "bank" ? (
+                        <>
+                          <p className="meta">
+                            {method.bank_name || "Ngân hàng"} · STK {method.account}
+                            {method.holder ? ` · ${method.holder}` : ""}
+                          </p>
+                          <p className="meta">
+                            Số tiền: <strong>{method.amount_label}</strong>
+                            {" · "}nội dung CK: <strong>{method.note}</strong>
+                          </p>
+                          {method.qr_url ? (
+                            <p>
+                              <img src={method.qr_url} alt="VietQR" width={220} height={220} style={{ background: "#fff", borderRadius: 8 }} />
+                            </p>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {method.id === "paypal" ? (
+                        <>
+                          <p className="meta">
+                            PayPal mở trang thanh toán với <strong>{method.amount_label}</strong> sẵn.
+                            Đây không phải đăng nhập Google — cần tài khoản PayPal Developer mới OAuth được.
+                          </p>
+                          <p className="meta">
+                            Người nhận: <code>{method.account}</code>
+                            {" · "}ghi chú: <strong>{method.note}</strong>
+                          </p>
+                          {method.pay_url ? (
+                            <p>
+                              <a className="button" href={method.pay_url} target="_blank" rel="noopener noreferrer">
+                                Thanh toán {method.amount_label} trên PayPal
+                              </a>
+                            </p>
+                          ) : null}
+                        </>
+                      ) : null}
+                      {method.id === "usdt" ? (
+                        <>
+                          <p className="meta">
+                            USDT mạng <strong>{method.network || "BEP20"}</strong> (BSC). Không gửi ERC20 / TRC20.
+                          </p>
+                          <p className="meta">
+                            Số tiền: <strong>{method.amount_label}</strong>
+                          </p>
+                          <p className="meta">
+                            Ví: <code>{method.account}</code>
+                          </p>
+                          {method.qr_url ? (
+                            <p>
+                              <img src={method.qr_url} alt="USDT BEP20 QR" width={220} height={220} style={{ background: "#fff", borderRadius: 8 }} />
+                            </p>
+                          ) : null}
+                          <p className="meta">Quét QR bằng ví BSC (Trust / MetaMask). Số USDT đã gắn trong mã.</p>
+                        </>
+                      ) : null}
+                    </div>
+                  );
+                })()}
+                <p className="meta">Gói chỉ kích hoạt sau khi admin xác nhận đã nhận tiền.</p>
+                <button
+                  type="button"
+                  className="ghost"
+                  disabled={billingBusy}
+                  onClick={() => {
+                    const pendingId = billingMe.pending_order?.id;
+                    if (!pendingId) return;
+                    setBillingBusy(true);
+                    setBillingMessage(null);
+                    void cancelBillingOrder(pendingId)
+                      .then(async () => {
+                        setBillingMessage("Đã hủy đơn. Bạn có thể chọn gói khác.");
+                        setPayMethod(null);
+                        const me = await readBillingMe();
+                        setBillingMe(me);
+                      })
+                      .catch((err) =>
+                        setBillingMessage(err instanceof Error ? err.message : "Không hủy được đơn"),
+                      )
+                      .finally(() => setBillingBusy(false));
+                  }}
+                >
+                  Hủy đơn này
+                </button>
               </div>
             ) : (
               <p className="meta">{billingMe?.transfer_note}</p>
@@ -299,8 +487,8 @@ export function AccountPage() {
                           <td>{formatVnd(order.amount_vnd)}</td>
                           <td>
                             <StatusPill
-                              label={order.status}
-                              tone={order.status === "paid" ? "done" : order.status === "pending" ? "running" : "idle"}
+                              label={orderStatusLabel(order.status)}
+                              tone={toneForOrderStatus(order.status)}
                             />
                           </td>
                           <td>{formatDate(order.created_at)}</td>

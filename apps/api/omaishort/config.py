@@ -119,6 +119,24 @@ BILLING_BANK_ACCOUNT = _env("BILLING_BANK_ACCOUNT", "0398389726")
 BILLING_BANK_HOLDER = _env("BILLING_BANK_HOLDER", "BUI THI LE THAM")
 BILLING_BANK_BIN = _env("BILLING_BANK_BIN", "970422")  # MB NAPAS BIN
 BILLING_ORDER_TTL_HOURS = _env_int("BILLING_ORDER_TTL_HOURS", 48)
+# If > 0, pending orders expire after this many minutes (countdown in Studio).
+BILLING_ORDER_TTL_MINUTES = _env_int("BILLING_ORDER_TTL_MINUTES", 30)
+# Manual international rails (display only; admin still marks paid).
+BILLING_PAYPAL_EMAIL = _env("BILLING_PAYPAL_EMAIL", "caongao999@gmail.com")
+BILLING_USDT_BEP20 = _env(
+    "BILLING_USDT_BEP20",
+    "0x5707a31EB17B995911e0D058E3ee144812Bb303e",
+)
+# Convert plan VND → USD/USDT shown on PayPal & BEP20 QR (admin can override later).
+BILLING_VND_PER_USD = _env_float("BILLING_VND_PER_USD", 25000.0)
+# USDT contract on BSC (BEP20).
+BILLING_USDT_BSC_CONTRACT = _env(
+    "BILLING_USDT_BSC_CONTRACT",
+    "0x55d398326f99059fF775485246999027B3197955",
+)
+REFERRAL_INVITER_CREDITS = _env_int("REFERRAL_INVITER_CREDITS", 2)
+REFERRAL_INVITEE_CREDITS = _env_int("REFERRAL_INVITEE_CREDITS", 1)
+REFERRAL_MAX_PER_USER = _env_int("REFERRAL_MAX_PER_USER", 50)
 
 # SePay webhook (P1). Empty = integration idle; manual admin paid still works.
 SEPAY_WEBHOOK_SECRET = _env("SEPAY_WEBHOOK_SECRET")

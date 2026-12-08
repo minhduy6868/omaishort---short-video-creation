@@ -26,6 +26,7 @@ _GOOGLE_TOKEN = "https://oauth2.googleapis.com/token"
 _GOOGLE_USERINFO = "https://openidconnect.googleapis.com/v1/userinfo"
 _STATE_COOKIE = "omaishort_oauth_state"
 _PENDING_LINK_COOKIE = "omaishort_google_pending"
+_INVITE_COOKIE = "omaishort_invite"
 
 
 def google_configured() -> bool:
@@ -42,7 +43,7 @@ def google_status() -> dict[str, Any]:
 
 
 @router.get("/auth/google/start")
-def google_start(response: Response) -> dict[str, Any]:
+def google_start(response: Response, invite: str | None = Query(None)) -> dict[str, Any]:
     if not google_configured():
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Google login not configured")
     state = secrets.token_urlsafe(24)
@@ -55,6 +56,17 @@ def google_start(response: Response) -> dict[str, Any]:
         secure=config.AUTH_COOKIE_SECURE,
         path="/",
     )
+    code = (invite or "").strip().upper()
+    if code:
+        response.set_cookie(
+            _INVITE_COOKIE,
+            code,
+            max_age=86400,
+            httponly=True,
+            samesite="lax",
+            secure=config.AUTH_COOKIE_SECURE,
+            path="/",
+        )
     params = {
         "client_id": config.GOOGLE_CLIENT_ID,
         "redirect_uri": _redirect_uri(),
@@ -67,44 +79,57 @@ def google_start(response: Response) -> dict[str, Any]:
     return {"authorize_url": f"{_GOOGLE_AUTH}?{urllib.parse.urlencode(params)}"}
 
 
+def _login_redirect(web: str, error: str) -> RedirectResponse:
+    redirect = RedirectResponse(f"{web}/login?oauth_error={urllib.parse.quote(error)}", status_code=302)
+    redirect.delete_cookie(_STATE_COOKIE, path="/")
+    return redirect
+
+
 @router.get("/auth/google/callback")
 async def google_callback(
     request: Request,
-    response: Response,
     code: str | None = Query(None),
     state: str | None = Query(None),
     error: str | None = Query(None),
 ) -> Response:
     web = config.PUBLIC_WEB_ORIGIN or "http://127.0.0.1:5173"
     if error:
-        return RedirectResponse(f"{web}/login?oauth_error={urllib.parse.quote(error)}", status_code=302)
+        return _login_redirect(web, error)
     if not code or not state:
-        return RedirectResponse(f"{web}/login?oauth_error=missing_code", status_code=302)
+        return _login_redirect(web, "missing_code")
     cookie_state = request.cookies.get(_STATE_COOKIE)
     if not cookie_state or not secrets.compare_digest(cookie_state, state):
-        return RedirectResponse(f"{web}/login?oauth_error=bad_state", status_code=302)
+        return _login_redirect(web, "bad_state")
 
     try:
         profile = await _fetch_google_profile(code)
-        user = _resolve_user(profile, response)
+        user, pending_link, created = _resolve_user(profile)
+        if user and created:
+            from omaishort.billing import apply_referral
+
+            apply_referral(str(user["id"]), request.cookies.get(_INVITE_COOKIE))
     except HTTPException as exc:
-        detail = urllib.parse.quote(str(exc.detail))
-        redirect = RedirectResponse(f"{web}/login?oauth_error={detail}", status_code=302)
-        redirect.delete_cookie(_STATE_COOKIE, path="/")
-        return redirect
+        return _login_redirect(web, str(exc.detail))
 
     if user is None:
         # Pending link — cookie holds google_sub; user must password-login then POST link.
-        redirect = RedirectResponse(f"{web}/login?oauth_error=email_exists_link_required", status_code=302)
-        redirect.delete_cookie(_STATE_COOKIE, path="/")
+        redirect = _login_redirect(web, "email_exists_link_required")
+        if pending_link:
+            redirect.set_cookie(
+                _PENDING_LINK_COOKIE,
+                pending_link,
+                max_age=900,
+                httponly=True,
+                samesite="lax",
+                secure=config.AUTH_COOKIE_SECURE,
+                path="/",
+            )
         return redirect
 
-    session_from_user(user, response, request.headers.get("user-agent"))
     redirect = RedirectResponse(f"{web}/work", status_code=302)
+    session_from_user(user, redirect, request.headers.get("user-agent"))
     redirect.delete_cookie(_STATE_COOKIE, path="/")
-    for key, value in response.headers.multi_items():
-        if key.lower() == "set-cookie":
-            redirect.headers.append("set-cookie", value)
+    redirect.delete_cookie(_INVITE_COOKIE, path="/")
     return redirect
 
 
@@ -143,31 +168,23 @@ async def _fetch_google_profile(code: str) -> dict[str, Any]:
     return {"sub": sub, "email": email, "name": name}
 
 
-def _resolve_user(profile: dict[str, Any], response: Response) -> dict[str, Any] | None:
+def _resolve_user(profile: dict[str, Any]) -> tuple[dict[str, Any] | None, str | None, bool]:
+    """Return (user, pending_link, created). pending_link is 'sub:email' when password login is required."""
     sub = profile["sub"]
     email = profile["email"]
     name = profile["name"]
 
     existing_google = db.get_user_by_google_sub(sub)
     if existing_google:
-        return existing_google
+        return existing_google, None, False
 
     by_email = find_account(email)
     if by_email:
         if by_email.get("google_sub") and by_email.get("google_sub") != sub:
             raise HTTPException(status.HTTP_409_CONFLICT, "email linked to another Google account")
         if not by_email.get("google_sub"):
-            response.set_cookie(
-                _PENDING_LINK_COOKIE,
-                f"{sub}:{email}",
-                max_age=900,
-                httponly=True,
-                samesite="lax",
-                secure=config.AUTH_COOKIE_SECURE,
-                path="/",
-            )
-            return None
-        return by_email
+            return None, f"{sub}:{email}", False
+        return by_email, None, False
 
     if not db.signup_enabled() and db.count_users() > 0:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "signup closed")
@@ -185,7 +202,7 @@ def _resolve_user(profile: dict[str, Any], response: Response) -> dict[str, Any]
         from omaishort.billing import ensure_trial
 
         ensure_trial(str(user["id"]))
-    return user
+    return user, None, True
 
 
 class ConfirmLinkBody(BaseModel):

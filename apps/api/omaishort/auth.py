@@ -43,6 +43,7 @@ class RegisterBody(BaseModel):
     email: str = Field(min_length=3, max_length=254)
     password: str = Field(min_length=8, max_length=128)
     display_name: str | None = Field(default=None, max_length=80)
+    invite_code: str | None = Field(default=None, max_length=16)
 
 
 class LoginBody(BaseModel):
@@ -372,9 +373,10 @@ def register_user(body: RegisterBody) -> dict[str, Any]:
     except ValueError:
         raise HTTPException(status.HTTP_409_CONFLICT, "Email này đã có tài khoản. Hãy đăng nhập.") from None
     if role == "creator":
-        from omaishort.billing import ensure_trial
+        from omaishort.billing import apply_referral, ensure_trial
 
         ensure_trial(str(user["id"]))
+        apply_referral(str(user["id"]), body.invite_code)
     return user
 
 

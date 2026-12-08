@@ -22,7 +22,7 @@
     .provider-tile, .phone-preview, .mobile-action-bar, .error-panel,
     .feature-card, .capability-card, .step-card, .use-case-card, .faq-item,
     .video-demo-card, .console-card, .hero-console-outer, .cta-outer-frame,
-    .lang-menu, .theme-picker, .viral-card, .caption-card, .credit-banner
+    .lang-menu, .theme-picker, .viral-card, .caption-card, .credit-banner, .confirm-dialog, .ticket-dialog
   ) {
   border: 2px solid var(--line);
   border-radius: var(--radius);
@@ -113,6 +113,13 @@
   box-shadow: var(--hard-sm);
 }
 
+[data-theme="brutal"] :is(.ticket-dialog, .support-form) :is(input, select, textarea):focus,
+[data-theme="brutal"] :is(.ticket-dialog, .support-form) :is(input, select, textarea):focus-visible {
+  outline: none;
+  box-shadow: none;
+  border-color: var(--line);
+}
+
 [data-theme="brutal"] :is(
     :where(.app, .gate) button:not([role="radio"]):not(.segmented button),
     .button, .btn, .header-cta, .gate-home-link
@@ -141,6 +148,11 @@
   ):active:not(:disabled) {
   transform: translate(3px, 3px);
   box-shadow: 0 0 0 var(--line);
+}
+
+[data-theme="brutal"] :is(.confirm-dialog, .ticket-dialog) button:active:not(:disabled) {
+  transform: none;
+  box-shadow: var(--hard-sm);
 }
 
 [data-theme="brutal"] :is(button.ghost, .button.ghost, .btn-secondary, .gate-home-link) {
@@ -201,7 +213,7 @@
     .provider-tile, .phone-preview, .mobile-action-bar, .error-panel,
     .feature-card, .capability-card, .step-card, .use-case-card, .faq-item,
     .video-demo-card, .console-card, .hero-console-outer, .cta-outer-frame,
-    .lang-menu, .theme-picker, .viral-card, .caption-card, .credit-banner
+    .lang-menu, .theme-picker, .viral-card, .caption-card, .credit-banner, .confirm-dialog, .ticket-dialog
   ) {
   border-color: transparent;
   border-radius: var(--radius);

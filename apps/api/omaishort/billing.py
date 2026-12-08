@@ -22,8 +22,9 @@ router = APIRouter()
 
 SELLABLE_PLANS = frozenset({"starter", "pro"})
 DEFAULT_TRANSFER_NOTE = (
-    "Chuyển khoản đúng số tiền đơn hàng, nội dung đúng mã tham chiếu. "
-    "Hệ thống hoặc admin sẽ kích hoạt gói sau khi nhận tiền."
+    "Thanh toán đúng số tiền đơn (CK ngân hàng, PayPal, hoặc USDT BEP20). "
+    "Nội dung/ghi chú bắt buộc đúng mã tham chiếu. "
+    "Admin kích hoạt gói sau khi nhận tiền."
 )
 
 
@@ -53,6 +54,66 @@ def entitlement(user_id: str) -> dict[str, Any] | None:
 
 def public_user_with_billing(user: dict[str, Any]) -> dict[str, Any]:
     return db.public_user(user, billing=entitlement(str(user["id"])))
+
+
+def ensure_invite_code(user_id: str) -> str:
+    user = db.get_user_by_id(user_id)
+    if not user:
+        raise ValueError("user not found")
+    existing = str(user.get("invite_code") or "").strip()
+    if existing:
+        return existing.upper()
+    for _ in range(8):
+        code = secrets.token_hex(4).upper()
+        if not db.get_user_by_invite_code(code):
+            db.update_user(user_id, invite_code=code)
+            return code
+    raise ValueError("could not allocate invite code")
+
+
+def invite_share_url(code: str) -> str:
+    origin = (config.PUBLIC_WEB_ORIGIN or "http://127.0.0.1:5173").rstrip("/")
+    return f"{origin}/register?ref={code}"
+
+
+def apply_referral(invitee_id: str, invite_code: str | None) -> None:
+    code = (invite_code or "").strip().upper()
+    if not code:
+        return
+    invitee = db.get_user_by_id(invitee_id)
+    if not invitee or invitee.get("referred_by"):
+        return
+    inviter = db.get_user_by_invite_code(code)
+    if not inviter or str(inviter["id"]) == invitee_id:
+        return
+    cap = int(getattr(config, "REFERRAL_MAX_PER_USER", 50) or 50)
+    if db.count_referred(str(inviter["id"])) >= cap:
+        return
+    db.update_user(invitee_id, referred_by=str(inviter["id"]))
+    invitee_bonus = int(getattr(config, "REFERRAL_INVITEE_CREDITS", 1) or 0)
+    inviter_bonus = int(getattr(config, "REFERRAL_INVITER_CREDITS", 2) or 0)
+    if invitee_bonus > 0:
+        try:
+            db.grant_credits_atomic(
+                invitee_id,
+                invitee_bonus,
+                secrets.token_hex(8),
+                note=f"referral invitee {code}",
+                reason="referral_invitee",
+            )
+        except ValueError:
+            pass
+    if inviter_bonus > 0:
+        try:
+            db.grant_credits_atomic(
+                str(inviter["id"]),
+                inviter_bonus,
+                secrets.token_hex(8),
+                note=f"referral inviter {invitee_id}",
+                reason="referral_inviter",
+            )
+        except ValueError:
+            pass
 
 
 def ensure_trial(user_id: str) -> dict[str, Any] | None:
@@ -214,6 +275,37 @@ def credits_exhausted_response(exc: CreditsExhausted) -> JSONResponse:
     )
 
 
+def order_ttl() -> timedelta:
+    minutes = int(getattr(config, "BILLING_ORDER_TTL_MINUTES", 0) or 0)
+    if minutes > 0:
+        return timedelta(minutes=max(1, minutes))
+    return timedelta(hours=max(1, config.BILLING_ORDER_TTL_HOURS))
+
+
+def _expires_at_dt(raw: Any) -> datetime | None:
+    if not raw:
+        return None
+    try:
+        exp = datetime.fromisoformat(str(raw))
+    except ValueError:
+        return None
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    return exp
+
+
+def expire_stale_pending(user_id: str) -> dict[str, Any] | None:
+    """Mark overdue pending orders expired. Returns remaining pending or None."""
+    pending = db.pending_order_for_user(user_id)
+    if not pending:
+        return None
+    exp = _expires_at_dt(pending.get("expires_at"))
+    if exp and exp < _now():
+        db.update_payment_order(str(pending["id"]), status="expired")
+        return None
+    return pending
+
+
 def transfer_note() -> str:
     return db.get_setting("billing_transfer_note") or DEFAULT_TRANSFER_NOTE
 
@@ -335,8 +427,12 @@ def billing_me(user: CurrentUser) -> dict[str, Any]:
         data = cloud_client.billing_me()
         data["bank"] = public_bank_info()
         return data
-    pending = db.pending_order_for_user(str(user["id"]))
+    pending = expire_stale_pending(str(user["id"]))
     orders = [public_order(o) for o in db.list_user_payment_orders(str(user["id"]), limit=20)]
+    try:
+        invite_code = ensure_invite_code(str(user["id"]))
+    except ValueError:
+        invite_code = ""
     return {
         "billing": entitlement(str(user["id"])),
         "ledger": db.list_ledger(str(user["id"]), limit=20),
@@ -344,6 +440,13 @@ def billing_me(user: CurrentUser) -> dict[str, Any]:
         "orders": orders,
         "transfer_note": transfer_note(),
         "bank": public_bank_info(),
+        "invite": {
+            "code": invite_code or None,
+            "url": invite_share_url(invite_code) if invite_code else None,
+            "inviter_credits": int(getattr(config, "REFERRAL_INVITER_CREDITS", 2) or 0),
+            "invitee_credits": int(getattr(config, "REFERRAL_INVITEE_CREDITS", 1) or 0),
+            "referred_count": db.count_referred(str(user["id"])),
+        },
     }
 
 
@@ -371,11 +474,11 @@ def billing_checkout(body: CheckoutBody, user: CurrentUser) -> dict[str, Any]:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "plan not found")
     if code == "trial" or int(plan.get("price_vnd") or 0) <= 0:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "plan is not sellable")
-    if db.pending_order_for_user(str(user["id"])):
+    if expire_stale_pending(str(user["id"])):
         raise HTTPException(status.HTTP_409_CONFLICT, "pending order already exists")
     order_id = secrets.token_hex(6)
     ref = make_reference(order_id)
-    expires = _now() + timedelta(hours=max(1, config.BILLING_ORDER_TTL_HOURS))
+    expires = _now() + order_ttl()
     bank = bank_settings()
     qr = sepay.vietqr_image_url(
         amount_vnd=int(plan.get("price_vnd") or 0),
@@ -707,6 +810,8 @@ class BillingSettingsBody(BaseModel):
     bank_account: str | None = Field(default=None, max_length=64)
     bank_holder: str | None = Field(default=None, max_length=120)
     bank_bin: str | None = Field(default=None, max_length=16)
+    paypal_email: str | None = Field(default=None, max_length=254)
+    usdt_bep20: str | None = Field(default=None, max_length=64)
 
 
 @router.put("/admin/billing/settings")
@@ -721,6 +826,20 @@ def admin_billing_settings(body: BillingSettingsBody, admin: OperatorUser) -> di
         db.set_setting("billing_bank_holder", body.bank_holder.strip())
     if body.bank_bin is not None:
         db.set_setting("billing_bank_bin", body.bank_bin.strip())
+    if body.paypal_email is not None:
+        email = body.paypal_email.strip()
+        if email and "@" not in email:
+            raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid paypal email")
+        db.set_setting("billing_paypal_email", email)
+    if body.usdt_bep20 is not None:
+        addr = body.usdt_bep20.strip()
+        if addr:
+            hex_part = addr[2:] if addr.startswith("0x") else addr
+            if not addr.startswith("0x") or len(hex_part) != 40 or any(
+                c not in "0123456789abcdefABCDEF" for c in hex_part
+            ):
+                raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "invalid BEP20 address")
+        db.set_setting("billing_usdt_bep20", addr)
     _audit(str(admin["id"]), "billing_settings", target_type="settings", target_id="billing")
     return {"bank": public_bank_info(), "transfer_note": transfer_note()}
 

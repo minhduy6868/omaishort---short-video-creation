@@ -621,7 +621,7 @@ def read_job(job_id: str, user: CurrentUser) -> dict:
             return pub
         remote = cloud_client.jobs_get(job_id)
         if not remote:
-            raise HTTPException(404, "job not found")
+        raise HTTPException(404, "job not found")
         db.upsert_job_from_cloud(remote)
         remote_st = remote.get("storage")
         remote["storage"] = storage.merge_remote_storage(storage.inspect_job_storage(job_id), remote_st)

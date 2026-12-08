@@ -39,6 +39,14 @@ export function Gate({ mode }: { mode: "login" | "register" }) {
       setResetToken(token);
       setForgotMode(false);
     }
+    const ref = params.get("ref");
+    if (ref) {
+      try {
+        window.localStorage.setItem("omaishort_invite", ref.trim().toUpperCase());
+      } catch {
+        /* ignore */
+      }
+    }
   }, []);
 
   async function onSubmit(event: FormEvent) {
@@ -57,9 +65,23 @@ export function Gate({ mode }: { mode: "login" | "register" }) {
         setForgotMode(false);
         return;
       }
+      const invite = (() => {
+        try {
+          return window.localStorage.getItem("omaishort_invite");
+        } catch {
+          return null;
+        }
+      })();
       const me = registering
-        ? await register(email, password, name.trim() || undefined)
+        ? await register(email, password, name.trim() || undefined, invite)
         : await login(email, password);
+      if (registering) {
+        try {
+          window.localStorage.removeItem("omaishort_invite");
+        } catch {
+          /* ignore */
+        }
+      }
       setUser(me);
       const params = new URLSearchParams(window.location.search);
       if (params.get("oauth_error") === "email_exists_link_required") {
@@ -166,7 +188,15 @@ export function Gate({ mode }: { mode: "login" | "register" }) {
               type="button"
               className="ghost"
               onClick={() => {
-                void startGoogleLogin()
+                void startGoogleLogin(
+                  (() => {
+                    try {
+                      return window.localStorage.getItem("omaishort_invite");
+                    } catch {
+                      return null;
+                    }
+                  })(),
+                )
                   .then((data) => {
                     window.location.href = data.authorize_url;
                   })

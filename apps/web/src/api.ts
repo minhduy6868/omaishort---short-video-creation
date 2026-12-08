@@ -43,8 +43,30 @@ export type BankInfo = {
   bank_account?: string | null;
   bank_holder?: string | null;
   bank_bin?: string | null;
+  paypal_email?: string | null;
+  usdt_bep20?: string | null;
+  usdt_network?: string | null;
   transfer_note?: string;
   sepay_enabled?: boolean;
+  paypal_rest?: boolean;
+  vnd_per_usd?: number;
+};
+
+export type PaymentMethod = {
+  id: "bank" | "paypal" | "usdt" | string;
+  label: string;
+  amount: number;
+  amount_label: string;
+  currency: string;
+  qr_url?: string | null;
+  pay_url?: string | null;
+  account?: string | null;
+  holder?: string | null;
+  bank_name?: string | null;
+  network?: string | null;
+  note?: string | null;
+  oauth?: boolean;
+  uri?: string | null;
 };
 
 export type PaymentOrder = {
@@ -52,6 +74,8 @@ export type PaymentOrder = {
   user_id: string;
   plan_code: string;
   amount_vnd: number;
+  amount_usd?: string;
+  payment_methods?: PaymentMethod[];
   status: string;
   created_at: string;
   updated_at?: string;
@@ -266,13 +290,23 @@ export function dataFileUrl(abs: string | undefined): string | null {
   return mediaUrl(`/files/${norm.slice(idx + "/data/".length)}`);
 }
 
-export async function register(email: string, password: string, displayName?: string): Promise<AuthUser> {
+export async function register(
+  email: string,
+  password: string,
+  displayName?: string,
+  inviteCode?: string | null,
+): Promise<AuthUser> {
   const res = await request(
     "/auth/register",
     {
       method: "POST",
       headers: headers(undefined, true),
-      body: JSON.stringify({ email, password, display_name: displayName || null }),
+      body: JSON.stringify({
+        email,
+        password,
+        display_name: displayName || null,
+        invite_code: inviteCode || null,
+      }),
     },
     false,
   );
@@ -566,6 +600,14 @@ export type AdminUserRow = {
   updated_at?: string;
 };
 
+export type InviteInfo = {
+  code?: string | null;
+  url?: string | null;
+  inviter_credits: number;
+  invitee_credits: number;
+  referred_count: number;
+};
+
 export type BillingMe = {
   billing: BillingSnapshot | null;
   ledger: CreditLedgerRow[];
@@ -573,6 +615,7 @@ export type BillingMe = {
   orders?: PaymentOrder[];
   transfer_note: string;
   bank?: BankInfo;
+  invite?: InviteInfo;
 };
 
 export type AdminBillingOverview = {
@@ -816,6 +859,8 @@ export async function saveAdminBillingSettings(body: {
   bank_account?: string;
   bank_holder?: string;
   bank_bin?: string;
+  paypal_email?: string;
+  usdt_bep20?: string;
 }): Promise<{ bank: BankInfo; transfer_note: string }> {
   const res = await request("/admin/billing/settings", {
     method: "PUT",
@@ -853,8 +898,9 @@ export async function googleAuthStatus(): Promise<{ enabled: boolean }> {
   return (await res.json()) as { enabled: boolean };
 }
 
-export async function startGoogleLogin(): Promise<{ authorize_url: string }> {
-  const res = await request("/auth/google/start");
+export async function startGoogleLogin(inviteCode?: string | null): Promise<{ authorize_url: string }> {
+  const q = inviteCode ? `?invite=${encodeURIComponent(inviteCode)}` : "";
+  const res = await request(`/auth/google/start${q}`);
   if (!res.ok) throw await parseError(res, "Google login chưa cấu hình");
   return (await res.json()) as { authorize_url: string };
 }
@@ -869,16 +915,26 @@ export async function linkGoogleAccount(): Promise<{ linked: boolean; user?: Aut
   return (await res.json()) as { linked: boolean; user?: AuthUser };
 }
 
+export type TicketCapabilities = {
+  can_edit: boolean;
+  can_delete: boolean;
+  can_reply: boolean;
+  can_confirm: boolean;
+  can_reopen: boolean;
+};
+
 export type SupportTicket = {
   id: string;
   user_id: string;
   category: string;
   subject: string;
   status: string;
+  priority?: string;
   created_at: string;
   updated_at: string;
   closed_at?: string | null;
   user_email?: string | null;
+  capabilities?: TicketCapabilities;
 };
 
 export type SupportMessage = {
@@ -888,6 +944,7 @@ export type SupportMessage = {
   author_role: string;
   body: string;
   created_at: string;
+  image_url?: string | null;
 };
 
 export async function readSupportContact(): Promise<{ support_email?: string | null; support_zalo_url?: string | null }> {
@@ -900,6 +957,7 @@ export async function createSupportTicket(body: {
   category: string;
   subject: string;
   body: string;
+  priority?: string;
 }): Promise<{ ticket: SupportTicket; messages: SupportMessage[] }> {
   const res = await request("/support/tickets", {
     method: "POST",
@@ -925,13 +983,42 @@ export async function readSupportTicket(
   return (await res.json()) as { ticket: SupportTicket; messages: SupportMessage[] };
 }
 
-export async function replySupportTicket(id: string, body: string): Promise<void> {
+export async function replySupportTicket(id: string, body: string, imageDataUrl?: string | null): Promise<void> {
   const res = await request(`/support/tickets/${encodeURIComponent(id)}/messages`, {
     method: "POST",
     headers: headers(undefined, true),
-    body: JSON.stringify({ body }),
+    body: JSON.stringify({ body, image_data_url: imageDataUrl || null }),
   });
   if (!res.ok) throw await parseError(res, "Không gửi được phản hồi");
+}
+
+export async function patchSupportTicket(
+  id: string,
+  body: {
+    category?: string;
+    subject?: string;
+    body?: string;
+    priority?: string;
+    action?: "confirm" | "reopen";
+  },
+): Promise<{ ticket: SupportTicket; messages: SupportMessage[] }> {
+  const res = await request(`/support/tickets/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    headers: headers(undefined, true),
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) throw await parseError(res, "Không cập nhật được ticket");
+  return (await res.json()) as { ticket: SupportTicket; messages: SupportMessage[] };
+}
+
+export async function deleteSupportTicket(id: string): Promise<void> {
+  const path = `/support/tickets/${encodeURIComponent(id)}`;
+  const res = await request(path, {
+    method: "PATCH",
+    headers: headers(undefined, true),
+    body: JSON.stringify({ action: "delete" }),
+  });
+  if (!res.ok) throw await parseError(res, "Không xóa được ticket");
 }
 
 export async function listAdminSupportTickets(statusFilter?: string): Promise<SupportTicket[]> {

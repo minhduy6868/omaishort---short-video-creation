@@ -2,7 +2,7 @@
 
 # omaishort
 
-**Từ kịch bản, bài báo hoặc chủ đề kiến thức đến video dọc có giọng đọc và phụ đề karaoke.**
+**Turn scripts, news articles, topics, or GitHub repos into vertical short videos with AI voiceover and karaoke captions.**
 
 Drama · News · Knowledge · `1080 × 1920` · `30 fps`
 
@@ -11,117 +11,117 @@ Drama · News · Knowledge · `1080 × 1920` · `30 fps`
 [![FastAPI](https://img.shields.io/badge/API-FastAPI-009688?logo=fastapi&logoColor=white)](apps/api/omaishort/main.py)
 [![CI](https://github.com/minhduy6868/omaishort---short-video-creation/actions/workflows/ci.yml/badge.svg)](https://github.com/minhduy6868/omaishort---short-video-creation/actions/workflows/ci.yml)
 
-[Website](https://omaishort.ourvibe.tech) · [Tải Windows](https://github.com/minhduy6868/omaishort---short-video-creation/releases/latest) · [English](README_EN.md) · [Giấy phép](COMMERCIAL-LICENSE.md)
+[Website](https://omaishort.ourvibe.tech) · [Download Windows](https://github.com/minhduy6868/omaishort---short-video-creation/releases/latest) · [Tiếng Việt](README_VI.md) · [License](COMMERCIAL-LICENSE.md)
 
-[Xem demo](#demo) · [Các kiểu video](#cac-kieu-video) · [Chạy local](#chay-local) · [API](#api) · [Triển khai](#trien-khai) · [Tài liệu](#tai-lieu)
+[Demos](#demos) · [Video Types](#video-types) · [Local Setup](#local-setup) · [API & CLI](#api) · [Deployment](#deployment) · [Security](#security) · [Docs](#docs)
 
 </div>
 
-omaishort là studio tạo video ngắn theo quy trình **soạn nội dung → chia cảnh → tạo ảnh và giọng đọc → duyệt từng cảnh → xuất MP4**. Bạn có thể giữ cốt truyện tự viết, chuyển bài báo thành bản tin, hoặc giải thích một chủ đề/GitHub repo bằng hình tư liệu.
+**omaishort** is a local-first AI short-video studio built around a structured production pipeline: **script → storyboard → stills & voiceover → scene review → MP4**. Turn an original story into a 5-beat vertical drama, convert a news article into an editorial brief, or explain a topic or GitHub repository with narration and matching visuals.
 
-**Chọn cách sử dụng:** tải bản Windows để dựng trên máy hoặc chạy từ source để phát triển. Website và API trên EC2 chỉ phục vụ giới thiệu, tài khoản, gói cước và tải Desktop Tool. Các cấu hình EC2 ép `WEB_PORTAL_ONLY=1` để chặn tạo/render video, phân tích video mẫu và mở AI Hub; việc dựng video nằm trên máy người dùng.
+**Web Portal vs. Desktop Tool:** The public website ([omaishort.ourvibe.tech](https://omaishort.ourvibe.tech)) and EC2 API (`WEB_PORTAL_ONLY=1`) serve as the **SaaS portal** for product overview, user statistics, account management, billing/plan upgrades, support tickets, and Desktop Tool downloads. All video creation, AI Hub browser sessions, reference video analysis, and FFmpeg rendering run locally inside the **Windows Desktop Tool** (or from source), with account balances and job metadata automatically synced via Cloudflare D1.
 
-<a id="demo"></a>
+<a id="demos"></a>
 
-## Demo
+## Demos
 
-### Video đã render
+### Rendered Videos
 
-Hai video Knowledge này được tạo bằng pipeline của dự án, có giọng đọc tiếng Việt, phụ đề karaoke và chuyển động Ken Burns. File demo là bản xem trước **540 × 960 / 30 fps**; đầu ra của engine là **1080 × 1920 / 30 fps**. Bấm ảnh để mở MP4.
+Both Knowledge samples below were rendered end-to-end by the omaishort pipeline with Vietnamese narration, word-level ASS karaoke captions, and Ken Burns motion. Demo previews are encoded at **540 × 960 / 30 fps** for repository size; the engine renders full **1080 × 1920 / 30 fps** output. Click either thumbnail to open the MP4.
 
 <table>
   <tr>
     <td align="center" width="50%">
       <a href="docs/demo/knowledge-history.mp4">
-        <img src="docs/demo/knowledge-history.jpg" width="240" alt="Video lịch sử Lý Thường Kiệt với phụ đề tiếng Việt" />
+        <img src="docs/demo/knowledge-history.jpg" width="240" alt="Vietnamese history short about Lý Thường Kiệt with karaoke captions" />
       </a>
-      <p><b>Lịch sử · Lý Thường Kiệt</b> · ~97 giây</p>
-      <p>Chủ đề → thuyết minh → ảnh tư liệu → video dọc.</p>
-      <a href="docs/demo/knowledge-history.mp4">Mở video MP4</a>
+      <p><b>History · Lý Thường Kiệt</b> · ~97s</p>
+      <p>Topic → narration → archival visuals → vertical short.</p>
+      <a href="docs/demo/knowledge-history.mp4">Open MP4</a>
     </td>
     <td align="center" width="50%">
       <a href="docs/demo/knowledge-skills.mp4">
-        <img src="docs/demo/knowledge-skills.jpg" width="240" alt="Video giới thiệu GitHub repo mattpocock/skills" />
+        <img src="docs/demo/knowledge-skills.jpg" width="240" alt="Vertical short explaining the mattpocock/skills GitHub repository" />
       </a>
-      <p><b>Tech / GitHub · mattpocock/skills</b> · ~106 giây</p>
-      <p>README của repo → kịch bản giải thích → video dọc.</p>
-      <a href="docs/demo/knowledge-skills.mp4">Mở video MP4</a>
+      <p><b>Tech / GitHub · mattpocock/skills</b> · ~106s</p>
+      <p>Repository README → explainer script → vertical short.</p>
+      <a href="docs/demo/knowledge-skills.mp4">Open MP4</a>
     </td>
   </tr>
 </table>
 
-> Nếu GitHub mở trang file, chọn **View raw / Download** để xem hoặc tải. Các MP4 mẫu hiện có đều thuộc `knowledge`; Drama và News có ảnh giao diện, đầu vào mẫu và cách chạy bên dưới.
+> If GitHub opens the blob view, select **View raw / Download** to play or save the file. Drama and News workflows are shown below with live Studio screenshots, sample fixtures, and API payloads.
 
-### Giao diện Studio
+### Studio Interface
 
-Ảnh chụp từ ứng dụng local với tài khoản demo, dùng giao diện **Khối thô**. Studio còn có giao diện **Gối mềm** do quản trị viên chọn.
+Captured from the local Desktop Studio using a demo account and the **Brutal** theme (administrators can switch between **Brutal** and **Soft** site-wide).
 
-![Studio Knowledge: nhập chủ đề, thiết lập dựng và ảnh tham chiếu](docs/demo/studio-knowledge.png)
+![Knowledge Studio: topic input, render settings, and visual references](docs/demo/studio-knowledge.png)
 
 <details>
-<summary>Xem màn hình tạo Drama và News</summary>
+<summary>View Drama and News Studio screens</summary>
 
-**Drama — kịch bản, nhân vật và phong cách kể chuyện**
+**Drama — script, Character Bible, and story shape**
 
-![Màn hình tạo video Drama](docs/demo/studio-drama.png)
+![Drama video creation screen](docs/demo/studio-drama.png)
 
-**News — bản tin hoặc bài báo và ảnh biên tập**
+**News — article URL/text and editorial imagery**
 
-![Màn hình tạo video News](docs/demo/studio-news.png)
+![News video creation screen](docs/demo/studio-news.png)
 
 </details>
 
-<a id="cac-kieu-video"></a>
+<a id="video-types"></a>
 
-## Các kiểu video và đầu vào mẫu
+## Video Types & Sample Inputs
 
-| Kiểu | Đầu vào | Hình ảnh và chuyển động | Mẫu để thử |
+| Type | Input | Visuals & Motion | Try It |
 | --- | --- | --- | --- |
-| **Drama · tự viết** | Kịch bản hoặc truyện riêng; chọn `custom` | Character Bible giữ tham chiếu nhân vật, bối cảnh, đạo cụ; I2V khi provider sẵn sàng, Ken Burns khi fallback | [Tự sự 60 giây](samples/confession-60s.md), [đối thoại tiếng Việt](samples/dialogue-60s.md) |
-| **Drama · mô-típ viral** | Ý tưởng và nhân vật; chọn `default` | Bị coi thường → hé lộ → quả báo, qua 5 nhịp | “Một nhân viên dọn phòng bị vị khách coi thường giữa sảnh khách sạn. Không ai biết cô là người sáng lập.” |
-| **News** | URL bài báo hoặc bản tin đã dán | Ảnh bài báo/tư liệu theo diễn biến; giọng dẫn tin + Ken Burns | [Bản tin mẫu](samples/brief-60s.md) — fixture để thử luồng dựng |
-| **Knowledge · chủ đề** | Câu hỏi hoặc chủ đề cần giải thích | Lời thuyết minh, ảnh theo từng nhịp kiến thức + Ken Burns | [Chủ đề mẫu](samples/knowledge-topic.md), “Thuyết minh về Lý Thường Kiệt” |
-| **Knowledge · GitHub** | URL repo có README | Nội dung dự án → lời giải thích và ảnh minh họa + Ken Burns | `https://github.com/mattpocock/skills` |
+| **Drama · Original Story** | Your own script (`drama_shape=custom`) | Character Bible locks face, wardrobe, location & props; I2V when available, Ken Burns fallback | [60s English confession](samples/confession-60s.md), [60s Vietnamese dialogue](samples/dialogue-60s.md) |
+| **Drama · Viral Shape** | Idea & characters (`drama_shape=default`) | 5-beat arc: humiliation → escalation → reveal → karma | *"A hotel cleaner is mocked in the lobby. Nobody knows she owns the hotel."* |
+| **News** | Article URL or pasted report | Editorial/article photography matched to beats; presenter voiceover + Ken Burns | [Sample news fixture](samples/brief-60s.md) |
+| **Knowledge · Topic** | Any question or explainer topic | Structured narration, beat-matched illustrations + Ken Burns | [Sample topic fixture](samples/knowledge-topic.md) |
+| **Knowledge · GitHub** | Repository URL with a README | README → explainer script, visuals + Ken Burns | `https://github.com/mattpocock/skills` |
 
-Drama có `infer` để tự suy ra cách kể, `default` để dùng mô-típ viral và `custom` để giữ cốt truyện riêng. News/Knowledge dùng ảnh biên tập và người dẫn chuyện. `kind=brief` cũ ánh xạ sang `news`.
+Drama also supports `drama_shape=infer` to detect whether to preserve a custom script or expand an idea. Legacy `kind=brief` aliases cleanly to `news`.
 
-**Video tham chiếu:** tải MP4/MOV/WebM/MKV (tối đa 120 MB) để phân tích nhịp cắt, góc máy và bảng màu thành `VIDEO.md`, rồi áp dụng blueprint cho video mới. Nội dung và ảnh mới vẫn được tạo từ đầu vào của bạn.
+**Reference Video Analysis (Reverse Blueprint):** Upload an MP4/MOV/WebM/MKV clip (up to 120 MB) to extract shot pacing, framing, camera movement, and color palette into a reusable `VIDEO.md` + `blueprint.json` template, then apply that pacing blueprint to newly generated scripts and visuals.
 
-### Thử một video trong Studio
+### Studio Workflow
 
-1. Đăng nhập rồi mở **Drama**, **News** hoặc **Kiến thức**.
-2. Dán nội dung/URL; chọn ngôn ngữ, giọng đọc và thời lượng mục tiêu. Có thể thêm ảnh nhân vật, tư liệu, bối cảnh hoặc logo.
-3. Dùng mẫu kịch bản, chấm điểm giữ chân `0–100`, viết lại bằng AI hoặc chọn preset phụ đề nếu cần.
-4. Tạo video và theo dõi tiến trình. Mặc định job dừng ở **Ảnh + Lời** để bạn duyệt ảnh, sửa lời đọc hoặc thay ảnh từng cảnh.
-5. Bấm **Xuất MP4** để tiếp tục phụ đề và render; xem tại `/watch/{id}` rồi tải về.
+1. Sign in to the Desktop Studio and choose **Drama**, **News**, or **Knowledge**.
+2. Paste your script, topic, or URL; pick language, voice, and target duration; optionally attach character faces, props, editorial stills, or a logo.
+3. Optionally apply a script preset, run the `0–100` retention audit, rewrite with AI, or select a caption style preset.
+4. Create the job. By default, jobs pause at **Stills + Voiceover review** so you can inspect every scene, edit narration, regenerate a still, or upload a replacement image.
+5. Click **Export MP4** to generate word-level ASS captions and render the final video, then preview and download from `/watch/{id}`.
 
-Thời lượng cuối khớp giọng đọc thực tế nên có thể khác mục tiêu. Mỗi cảnh dùng **một ảnh chính**, chia thành **1–3 cú máy** cùng `still_id`. I2V chỉ dùng cho Drama; chế độ thực tế ghi trong `render/motion.json`: `kenburns`, `i2v` hoặc `mixed`.
+Each scene uses **one primary still** shared across **1–3 camera shots** (`still_id`). Final video duration adapts to actual TTS audio length. Image-to-video (I2V) is Drama-only; actual motion mode is recorded in `render/motion.json` (`kenburns`, `i2v`, or `mixed`).
 
-## Những gì đã có
+## What's Included
 
-| Nhóm | Khả năng |
+| Area | Capabilities |
 | --- | --- |
-| **Biên tập** | Kịch bản 5 nhịp, storyboard, sửa lời/ảnh, tạo lại hoặc tải ảnh thay thế, preview 9:16 |
-| **Hình và tiếng** | Character Bible cho Drama; ảnh tư liệu cho News/Knowledge; Edge-TTS/ElevenLabs; phụ đề ASS từng từ; nhạc nền ducking dưới giọng đọc |
-| **Tham chiếu** | Ảnh nhân vật/bối cảnh/đạo cụ/logo và blueprint nhịp dựng từ video mẫu |
-| **Tài khoản** | Email/mật khẩu, JWT, Google OAuth tùy cấu hình; quyền `creator` và `operator` |
-| **Gói cước** | Creator mới mặc định có **5 credit / 14 ngày**; một job HTTP giữ 1 credit và hoàn khi thất bại; mã mời mặc định thưởng `+2` cho người mời, `+1` cho người được mời |
-| **Thanh toán** | VietQR/chuyển khoản, PayPal, USDT BEP20; SePay tự xác nhận khi có webhook. PayPal/USDT hiện cần operator duyệt |
-| **Vận hành** | Admin Console, ticket hỗ trợ, SMTP tùy chọn, quản lý video local và dọn artifact |
+| **Editing** | 5-beat script structure, scene storyboard, inline narration/still editing, still regeneration or manual upload, 9:16 live preview |
+| **Visuals & Audio** | Character Bible identity consistency for Drama; editorial visuals for News/Knowledge; Edge-TTS & ElevenLabs voiceover; word-level ASS karaoke captions; auto-ducked background music |
+| **References** | Character faces, locations, props, logos, and reusable `VIDEO.md` pacing blueprints from reference clips |
+| **Accounts & Auth** | Email/password (`scrypt`), HS256 JWT + rotating refresh tokens, optional Google OAuth, `creator` and `operator` roles |
+| **Plans & Referrals** | New creators start with **5 trial credits / 14 days**; each HTTP render holds 1 credit and refunds automatically on failure; referral links award `+2` credits to inviter and `+1` to invitee |
+| **Checkout** | VietQR bank transfer, automatic SePay webhook confirmation, plus PayPal and USDT BEP20 (operator-approved) |
+| **Operations** | Admin console, user support tickets with optional SMTP alerts, local MP4 storage library & artifact compaction |
 
-Quản trị viên có thể điều chỉnh các giá trị gói cước. Xem [credit và thanh toán](docs/BILLING.md).
+All plan quotas and pricing are configurable by operators. See [docs/BILLING.md](docs/BILLING.md) and [docs/AUTH.md](docs/AUTH.md).
 
-<a id="chay-local"></a>
+<a id="local-setup"></a>
 
-## Chạy local
+## Local Setup
 
-### Cách 1 — Windows Portable
+### Option 1 — Windows Portable (Recommended)
 
-Tải `omaishort-win-x64.zip` tại [Releases](https://github.com/minhduy6868/omaishort---short-video-creation/releases/latest), giải nén rồi mở **`Omaishort.bat`**. Bản portable đóng gói Python, FFmpeg và Studio; không cần cài riêng Python/Node. Xem [hướng dẫn bàn giao](docs/HANDOVER.md) để phát hành bản có tài khoản cloud.
+Download `omaishort-win-x64.zip` from [GitHub Releases](https://github.com/minhduy6868/omaishort---short-video-creation/releases/latest), extract it, and run **`Omaishort.bat`**. Python, FFmpeg, and the compiled Studio UI are bundled—no manual Python or Node installation required. See [docs/HANDOVER.md](docs/HANDOVER.md) for cloud-synced releases.
 
-### Cách 2 — Chạy từ source
+### Option 2 — Run From Source
 
-Cần **Python 3.11+**, **Node.js 22** (theo CI) và npm. FFmpeg cần hỗ trợ ASS/libass; engine dùng FFmpeg trên `PATH` hoặc bản đi kèm `imageio-ffmpeg`. Các provider từ xa cần Internet và tài khoản/key tương ứng.
+Prerequisites: **Python 3.11+**, **Node.js 22**, npm, and FFmpeg with `libass` support (on `PATH` or via `imageio-ffmpeg`).
 
 ```bash
 git clone https://github.com/minhduy6868/omaishort---short-video-creation.git
@@ -131,7 +131,7 @@ cd omaishort---short-video-creation
 <details open>
 <summary><b>Windows / PowerShell</b></summary>
 
-Từ thư mục gốc repo:
+From the repository root:
 
 ```powershell
 Copy-Item .env.example .env
@@ -140,7 +140,7 @@ python -m venv apps/api/.venv
 .\apps\api\.venv\Scripts\python.exe -m playwright install chromium
 ```
 
-Trong `.env`, đặt SQLite bằng đường dẫn **tuyệt đối** phù hợp vị trí clone:
+Set an **absolute** SQLite path in `.env`:
 
 ```dotenv
 DATABASE_URL=sqlite:///D:/projects/omaishort/data/omaishort.db
@@ -148,14 +148,14 @@ API_HOST=127.0.0.1
 API_PORT=8765
 ```
 
-Terminal 1 — backend:
+Terminal 1 (Backend API):
 
 ```powershell
 cd apps/api
 .\.venv\Scripts\python.exe run.py
 ```
 
-Terminal 2 — frontend, bắt đầu từ thư mục gốc repo:
+Terminal 2 (Frontend Studio, from repo root):
 
 ```powershell
 cd apps/web
@@ -166,9 +166,9 @@ npm run dev
 </details>
 
 <details>
-<summary><b>Linux / Bash</b></summary>
+<summary><b>Linux / macOS (Bash)</b></summary>
 
-Từ thư mục gốc repo (Ubuntu cần có `python3-venv`):
+From the repository root (install `python3-venv` on Ubuntu/Debian):
 
 ```bash
 cp .env.example .env
@@ -177,7 +177,7 @@ apps/api/.venv/bin/python -m pip install -r apps/api/requirements.txt -r apps/ap
 apps/api/.venv/bin/python -m playwright install --with-deps chromium
 ```
 
-Trong `.env`, đặt đường dẫn tuyệt đối của repo, ví dụ:
+Set an absolute SQLite path in `.env`:
 
 ```dotenv
 DATABASE_URL=sqlite:////home/you/omaishort/data/omaishort.db
@@ -185,139 +185,116 @@ API_HOST=127.0.0.1
 API_PORT=8765
 ```
 
-Terminal 1:
-
-```bash
-cd apps/api
-.venv/bin/python run.py
-```
-
-Terminal 2, bắt đầu từ thư mục gốc repo:
-
-```bash
-cd apps/web
-npm ci
-npm run dev
-```
+Terminal 1: `cd apps/api && .venv/bin/python run.py`  
+Terminal 2: `cd apps/web && npm ci && npm run dev`
 
 </details>
 
-Mở **[Studio local](http://127.0.0.1:5173/work)**, **[landing tiếng Việt](http://127.0.0.1:5173/vi)** hoặc **[Swagger API](http://127.0.0.1:8765/docs)**. Với database local mới, tài khoản đầu tiên là `operator`; các tài khoản tiếp theo là `creator` và nhận trial.
+Open [Local Studio](http://127.0.0.1:5173/work), the [English Landing Page](http://127.0.0.1:5173/en), or [Swagger API Docs](http://127.0.0.1:8765/docs). The first registered account on a fresh local database becomes `operator`; subsequent accounts receive `creator` trial access.
 
-> Nếu không đặt SQLite, D1 hoặc cloud mode, backend mặc định tìm PostgreSQL ở `127.0.0.1:5432`. Chọn `DATABASE_URL` rõ ràng; PostgreSQL có [script khởi tạo](scripts/init_postgres.sql). Vite local đã proxy API sang cổng `8765`.
+> If SQLite, D1, or cloud mode is not configured, the backend defaults to PostgreSQL at `127.0.0.1:5432` (see [scripts/init_postgres.sql](scripts/init_postgres.sql)). The local Vite server automatically proxies API requests to port `8765`.
 
-### Chọn provider
+### Provider Configuration
 
-Sửa [`.env.example`](.env.example) sau khi sao chép thành `.env`; xem trạng thái ở `GET /providers` hoặc Tài khoản trên ứng dụng local.
+Copy [`.env.example`](.env.example) to `.env` and inspect live adapter readiness at `GET /providers` or on the local **Account** page.
 
-| Công việc | Lựa chọn tích hợp | Cấu hình chính |
+| Stage | Built-in Adapters | Key Environment Variables |
 | --- | --- | --- |
-| Viết kịch bản | ChatGPT Web cho Knowledge; HTTP tương thích OpenAI/Ollama; fallback từ nguồn | `CHATGPT_WEB_ENABLED`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` |
-| Tạo ảnh | Pollinations → Gemini → xAI → OpenAI; News/Knowledge ưu tiên ảnh tư liệu | `POLLINATIONS_*`, `GEMINI_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY` |
-| Giọng đọc | ElevenLabs hoặc Edge-TTS | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`; giọng mặc định theo `vi`/`en` |
-| I2V cho Drama | Muse/Grok Hub, xAI HTTP, HF Spaces, WaveSpeed, Pollinations; Ken Burns dự phòng | `XAI_API_KEY`, `HF_TOKEN`, `WAVESPEED_API_KEY`, `POLLINATIONS_KEY`; Hub cần đăng nhập |
-| Phân tích video | VLM tương thích HTTP, Gemini/OpenAI Vision; FFmpeg/Pillow khi thiếu VLM | `REA_VLM_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` |
-
-Khả năng sử dụng và chi phí phụ thuộc provider. Khi yêu cầu ảnh thật mà provider ảnh đều thất bại, job có thể dừng để tránh xuất placeholder. Ken Burns là chuyển động máy quay trên ảnh tĩnh.
+| **Writing / LLM** | ChatGPT Web Hub (Knowledge), OpenAI-compatible HTTP / Ollama, deterministic source fallback | `CHATGPT_WEB_ENABLED`, `OPENAI_API_KEY`, `OPENAI_BASE_URL`, `OPENAI_MODEL` |
+| **Still Generation** | Pollinations → Gemini → xAI → OpenAI; editorial source images for News/Knowledge | `POLLINATIONS_*`, `GEMINI_API_KEY`, `XAI_API_KEY`, `OPENAI_API_KEY` |
+| **Voiceover (TTS)** | ElevenLabs (API or Hub) and Edge-TTS (`vi` / `en`) | `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID` |
+| **Drama I2V** | Muse / Grok Browser Hubs, xAI HTTP, Hugging Face Spaces, WaveSpeed, Pollinations; Ken Burns fallback | `XAI_API_KEY`, `HF_TOKEN`, `WAVESPEED_API_KEY`, `POLLINATIONS_KEY` |
+| **Video Blueprint** | OpenAI-compatible VLM, Gemini/OpenAI Vision; FFmpeg + Pillow fallback | `REA_VLM_*`, `GEMINI_API_KEY`, `OPENAI_API_KEY` |
 
 <a id="api"></a>
 
-## Demo API
+## API & CLI Examples
 
-Đăng ký tài khoản qua Studio local trước. Đăng nhập bằng PowerShell:
+Create an account in the local Studio first, then run this Python example (using the API venv, which includes `httpx`) to create and download a Knowledge video with `pause_before_render=False`:
 
-```powershell
-$base = 'http://127.0.0.1:8765'
-$credential = Get-Credential -Message 'Email và mật khẩu tài khoản Studio local'
-$loginBody = @{
-    email = $credential.UserName
-    password = $credential.GetNetworkCredential().Password
-} | ConvertTo-Json
-$session = Invoke-RestMethod "$base/auth/login" -Method Post -ContentType 'application/json' -Body $loginBody
-$headers = @{ Authorization = "Bearer $($session.access_token)" }
+```python
+import getpass
+import time
+from pathlib import Path
+
+import httpx
+
+with httpx.Client(base_url="http://127.0.0.1:8765", timeout=60) as client:
+    res = client.post(
+        "/auth/login",
+        json={"email": input("Studio email: "), "password": getpass.getpass("Password: ")},
+    )
+    res.raise_for_status()
+    client.headers["Authorization"] = f"Bearer {res.json()['access_token']}"
+
+    res = client.post(
+        "/jobs",
+        json={
+            "kind": "knowledge",
+            "mode": "script",
+            "text": "Explain why the sky is blue using a clear everyday analogy.",
+            "language": "en",
+            "target_seconds": 60,
+            "mix": {"pause_before_render": False},
+        },
+    )
+    res.raise_for_status()
+    job_id = res.json()["id"]
+
+    while True:
+        job = client.get(f"/jobs/{job_id}").json()
+        print(job["status"], job["stage"], job.get("progress", ""))
+        if job["status"] in {"done", "failed", "paused"}:
+            break
+        time.sleep(2)
+
+    if job["status"] == "done":
+        dl = client.get(f"/jobs/{job_id}/download")
+        dl.raise_for_status()
+        Path("demo-knowledge.mp4").write_bytes(dl.content)
+    else:
+        print(job.get("error") or f"Review scene edits at /watch/{job_id}")
 ```
-
-### Knowledge — tạo video và tải MP4
-
-`pause_before_render=false` cho phép chạy hết quy trình, không cần duyệt giữa chừng:
-
-```powershell
-$body = @{
-    kind = 'knowledge'
-    mode = 'script'
-    text = 'Thuyết minh về Lý Thường Kiệt'
-    language = 'vi'
-    target_seconds = 90
-    mix = @{ pause_before_render = $false }
-} | ConvertTo-Json -Depth 5
-$job = Invoke-RestMethod "$base/jobs" -Method Post -Headers $headers -ContentType 'application/json; charset=utf-8' -Body ([Text.Encoding]::UTF8.GetBytes($body))
-
-do {
-    Start-Sleep -Seconds 2
-    $state = Invoke-RestMethod "$base/jobs/$($job.id)" -Headers $headers
-    Write-Host "$($state.status) / $($state.stage) / $($state.progress)"
-} while ($state.status -notin @('done', 'failed', 'paused'))
-
-if ($state.status -eq 'done') {
-    Invoke-WebRequest "$base/jobs/$($job.id)/download" -Headers $headers -OutFile 'demo-knowledge.mp4'
-} elseif ($state.status -eq 'paused') {
-    Write-Host "Mở http://127.0.0.1:5173/watch/$($job.id) để duyệt và tiếp tục."
-} else {
-    throw $state.error
-}
-```
-
-### Drama, News và GitHub
-
-Giữ cách gửi `POST /jobs` ở trên và thay payload. Có thể thử JSON trong Swagger sau khi xác thực bằng Bearer token.
 
 <details>
-<summary>Drama · ý tưởng theo mô-típ viral</summary>
+<summary>More payloads: Drama, News, and GitHub Knowledge</summary>
+
+**Drama (viral story shape):**
 
 ```json
 {
   "kind": "drama",
   "mode": "idea",
   "drama_shape": "default",
-  "text": "Một nhân viên dọn phòng bị vị khách coi thường giữa sảnh khách sạn. Không ai biết cô là người sáng lập.",
-  "language": "vi",
+  "text": "A hotel cleaner is mocked by a wealthy guest in the lobby. Moments later, the CEO steps out and bows to her as the founder.",
+  "language": "en",
   "target_seconds": 60,
   "mix": { "pause_before_render": false }
 }
 ```
 
-Với truyện tự viết, đặt `mode=script`, `drama_shape=custom` và thay `text` bằng [kịch bản mẫu](samples/dialogue-60s.md).
-
-</details>
-
-<details>
-<summary>News · bản tin giả lập để thử luồng dựng</summary>
+**News (editorial fixture):**
 
 ```json
 {
   "kind": "news",
   "mode": "script",
-  "text": "Bản tin giả lập: Thư viện thành phố mở phòng đọc buổi tối. Ban đầu chỉ hai phòng hoạt động vì thiếu nhân sự. Sau tuần thử nghiệm, nhóm tình nguyện hỗ trợ thêm ba buổi mỗi tuần. Lịch mới ưu tiên học sinh và người đi làm. Người đọc cần kiểm tra lịch đăng ký trước khi đến.",
-  "language": "vi",
+  "text": "City libraries expand evening reading hours after a pilot week drew full attendance from students and remote workers. Three volunteer teams will now keep study halls open until 10 PM.",
+  "language": "en",
   "target_seconds": 30,
   "mix": { "pause_before_render": false }
 }
 ```
 
-Với bài báo thật, Studio nhận URL trực tiếp; API nhận `source_url` kèm nội dung bài trong `text` theo [hợp đồng đầu vào](docs/REQUIREMENTS.md).
-
-</details>
-
-<details>
-<summary>Knowledge · GitHub README</summary>
+**Knowledge (GitHub README):**
 
 ```json
 {
   "kind": "knowledge",
   "mode": "script",
-  "text": "Giới thiệu dự án mattpocock/skills: giải quyết vấn đề gì, cách dùng và ai sẽ thấy hữu ích.",
+  "text": "Introduce mattpocock/skills: what problem it solves, how developers use it, and who benefits most.",
   "source_url": "https://github.com/mattpocock/skills",
-  "language": "vi",
+  "language": "en",
   "target_seconds": 90,
   "mix": { "pause_before_render": false }
 }
@@ -325,35 +302,31 @@ Với bài báo thật, Studio nhận URL trực tiếp; API nhận `source_url`
 
 </details>
 
-Route jobs, upload, sửa cảnh, billing và support được liệt kê đầy đủ tại **`/docs`**. Media và tải MP4 cũng yêu cầu xác thực.
+### CLI & Reference Video Analysis
 
-### CLI và video tham chiếu
-
-Từ `apps/api` trên Windows (Linux thay Python bằng `.venv/bin/python`):
+From `apps/api` (use `.venv/bin/python` on Linux/macOS):
 
 ```powershell
 .\.venv\Scripts\python.exe -m omaishort --help
-.\.venv\Scripts\python.exe -m omaishort --reverse 'D:\videos\reference.mp4' --language vi
+.\.venv\Scripts\python.exe -m omaishort --reverse 'D:\videos\reference.mp4' --language en
 ```
 
-Reverse xuất blueprint cùng đường dẫn `VIDEO.md` và `blueprint.json`. CLI cũng nhận kịch bản/URL với `--kind`, `--shape`, `--voice`, `--language`; bản hiện tại kế thừa chế độ dừng duyệt mặc định nên ví dụ xuất MP4 tự động ở trên dùng API để đặt `pause_before_render=false`.
+Full authenticated API routes (jobs, uploads, scene edits, billing, admin, support) are documented interactively at **`/docs`**.
 
-## Pipeline và dữ liệu
+## Pipeline & Storage
 
 ```mermaid
 flowchart LR
-  Input["Kịch bản / Bài báo / Chủ đề / GitHub"] --> Analyze["Analyze: nội dung, 5 nhịp"]
+  Input["Script / Article / Topic / GitHub"] --> Analyze["Analyze: 5-beat structure"]
   Analyze --> Plan["Plan: storyboard"]
-  Plan --> Refs["Refs: tham chiếu"]
-  Refs --> Stills["Stills: ảnh từng cảnh"]
-  Stills --> TTS["TTS: giọng đọc, khớp thời lượng"]
-  TTS --> Review["Duyệt Ảnh + Lời"]
-  Review --> Captions["Captions: karaoke ASS"]
-  Captions --> Render["Render: I2V / Ken Burns + nhạc"]
-  Render --> MP4["MP4 1080 × 1920 / 30 fps"]
+  Plan --> Refs["Refs: Character Bible"]
+  Refs --> Stills["Stills: 9:16 frames"]
+  Stills --> TTS["TTS: voiceover timing"]
+  TTS --> Review["Review: Stills + Audio"]
+  Review --> Captions["Captions: ASS karaoke"]
+  Captions --> Render["Render: I2V / Ken Burns + BGM"]
+  Render --> MP4["1080 × 1920 / 30 fps MP4"]
 ```
-
-Knowledge từ chủ đề hoặc GitHub có bước soạn `script.json` trước Analyze. Nhịp nội bộ là `hook → conflict → rising_action → twist → ending`; News dùng chúng cho diễn biến tin, Knowledge dùng cho lập luận. Storyboard co giãn theo thời lượng audio thật sau TTS.
 
 ```text
 data/jobs/<job_id>/
@@ -369,22 +342,20 @@ data/jobs/<job_id>/
     └── short.mp4
 ```
 
-Metadata/tài khoản có thể ở SQLite, PostgreSQL hoặc Cloudflare D1. Ảnh, audio và MP4 nằm ở ổ đĩa máy render; Pages/Workers không chạy FFmpeg. `timeline.json` là hợp đồng cho preview Remotion; renderer chính là FFmpeg.
+Account and job metadata can live in SQLite, PostgreSQL, or Cloudflare D1. Heavy media artifacts (stills, audio, captions, MP4) stay on the rendering machine's local disk; Cloudflare Pages and Workers never run FFmpeg. `timeline.json` serves as the contract for Remotion previews while FFmpeg remains the primary renderer.
 
-<a id="trien-khai"></a>
+<a id="deployment"></a>
 
-## Triển khai và đóng gói
+## Deployment & Packaging
 
-| Mô hình | Khi nào dùng | Cấu hình |
+| Topology | Best For | Key Settings |
 | --- | --- | --- |
-| **Local / Desktop** | Dựng trên máy cá nhân | SQLite hoặc `CLOUD_API_URL` để dùng tài khoản cloud |
-| **Cloudflare + Desktop** | Portal công khai, tài khoản tập trung; render local | Pages + Worker/D1 + portable; xem [HANDOVER.md](docs/HANDOVER.md) |
-| **EC2 + frontend riêng** | Tài khoản và gói cước, không xử lý video | API HTTPS với `WEB_PORTAL_ONLY=1`; frontend đặt `VITE_API_BASE_URL` |
-| **EC2 cùng origin** | Một máy phục vụ portal và API tài khoản | Build `apps/web/dist`, đặt `SERVE_WEB_DIST=1`; EC2 vẫn chặn xử lý video |
+| **Local / Desktop** | Personal creation on Windows/Linux/macOS | SQLite or `CLOUD_API_URL` for synced accounts |
+| **Cloudflare + Desktop** | Public web portal + centralized accounts + local render | Cloudflare Pages (`VITE_WEB_PORTAL_ONLY=1`) + Worker/D1 + Windows Portable ([HANDOVER.md](docs/HANDOVER.md)) |
+| **EC2 API + Separate Frontend** | Hosted account/billing/stats API behind HTTPS | EC2 Docker/Caddy with `WEB_PORTAL_ONLY=1`, `CORS_ORIGINS`, `AUTH_COOKIE_SECURE=1`, `AUTH_COOKIE_SAMESITE=none`; frontend `VITE_API_BASE_URL` |
+| **EC2 Same-Origin** | Single host serving portal & account API | Build `apps/web/dist` and set `SERVE_WEB_DIST=1` (`WEB_PORTAL_ONLY=1` stays enforced) |
 
-### Docker trên EC2 / Linux
-
-Từ thư mục gốc, tạo và chỉnh `.env` trước khi chạy:
+### Docker on EC2 / Linux
 
 ```bash
 cp .env.example .env
@@ -392,25 +363,30 @@ docker compose -f deploy/ec2/docker-compose.yml up -d --build
 curl http://127.0.0.1:8765/health
 ```
 
-Compose lưu artifact ở `data/` trên host và mặc định dùng SQLite trong container. Có sẵn [Dockerfile](deploy/ec2/Dockerfile), [setup systemd](deploy/ec2/setup_ec2.sh), [Nginx](deploy/ec2/nginx-omaishort.conf) và [deploy EC2 dùng chung](deploy/ec2/deploy_shared_docker.sh).
+Additional deployment assets live in [deploy/ec2/](deploy/ec2/) (`Dockerfile`, `setup_ec2.sh`, `nginx-omaishort.conf`, and `deploy_shared_docker.sh` for shared EC2 hosts). The GitHub Pages deployment workflow ([cd-pages.yml](.github/workflows/cd-pages.yml)) automatically builds the frontend in **Web Portal mode**.
 
-Frontend khác origin cần `PUBLIC_WEB_ORIGIN`, `CORS_ORIGINS` và `VITE_API_BASE_URL` theo domain thực tế. Cookie cross-site trên HTTPS dùng `AUTH_COOKIE_SECURE=1`, `AUTH_COOKIE_SAMESITE=none`. Frontend HTTPS cần API HTTPS để tránh mixed content. Workflow [cd-pages](.github/workflows/cd-pages.yml) build **portal mode**. Hostname công khai luôn dùng portal, kể cả khi build nhầm `VITE_WEB_PORTAL_ONLY=0`; frontend này không mở chức năng dựng trên EC2.
-
-### Build Windows Portable
-
-PowerShell, từ thư mục gốc:
+### Build Windows Portable Bundle
 
 ```powershell
 .\scripts\build_portable_windows.ps1
-# Hoặc gắn tài khoản cloud:
+# Or bind to your cloud worker:
 .\scripts\build_portable_windows.ps1 -CloudApiUrl 'https://your-worker.workers.dev'
 ```
 
-Kết quả: `dist/omaishort-win-x64.zip`. Nếu đã cài môi trường dev và build frontend, mở desktop bằng `.\apps\desktop\omaishort.ps1`.
+Outputs `dist/omaishort-win-x64.zip`. If you already built the frontend locally, launch desktop mode directly with `.\apps\desktop\omaishort.ps1`.
 
-## Kiểm tra và xử lý nhanh
+<a id="security"></a>
 
-Chạy từ thư mục gốc trên Windows:
+## Security & SEO Posture
+
+- **Authentication & Sessions:** Passwords hashed with `scrypt` (`n=2^14, r=8, p=1`) and verified via constant-time `hmac.compare_digest` with dummy-hash timing protection; HS256 access tokens with rotating refresh tokens; Google OAuth enforces CSRF `state` cookies and explicit password-confirmed account linking.
+- **Public Portal Isolation:** EC2/public deployments enforce `WEB_PORTAL_ONLY=1` via middleware and route guards, returning `403` on video render, reference analysis, and local AI Hub endpoints while keeping stats, auth, billing, and support available.
+- **Files, Webhooks & Headers:** `/files` strictly validates path canonicalization (`resolve().relative_to(DATA_DIR)`), blocks DB/secret files and local browser profile directories (`chatgpt-web`, `muse-web`, `grok-web`), and enforces per-user ownership. SePay webhooks verify HMAC-SHA256 signatures with a 5-minute replay window; Cloudflare Worker compares `APP_KEY` in constant time. Both Cloudflare Pages ([`_headers`](apps/web/public/_headers)) and FastAPI send `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy`.
+- **SEO:** Multilingual landing & legal pages (`/vi`, `/en`, `/ja`) include static & dynamic OpenGraph/Twitter cards (`1200 × 630` `og-image.png`), JSON-LD (`WebSite`, `SoftwareApplication`, `WebPage`), reciprocal `hreflang` entries in [`sitemap.xml`](apps/web/public/sitemap.xml), and `noindex, nofollow` + `robots.txt` / `X-Robots-Tag` rules keeping authenticated portal routes out of search indexes.
+
+## Verification & Troubleshooting
+
+Run from the repository root (Windows PowerShell; on Linux/macOS replace `.venv/Scripts/python.exe` with `.venv/bin/python`):
 
 ```powershell
 .\apps\api\.venv\Scripts\python.exe -m pytest -q
@@ -419,38 +395,36 @@ cd apps/web
 npm run build
 ```
 
-Linux dùng `apps/api/.venv/bin/python -m pytest -q`. Build web bao gồm kiểm tra TypeScript; có thể chạy riêng `npx tsc --noEmit` trong `apps/web`.
-
-| Hiện tượng | Kiểm tra |
+| Symptom | What to Check |
 | --- | --- |
-| Không kết nối được database | Đặt `DATABASE_URL` rõ ràng; backend không tự chọn SQLite trong mọi chế độ |
-| Studio đợi API hoặc trả 502 | Mở `http://127.0.0.1:8765/health`, kiểm tra `run.py` và cổng proxy |
-| Job ở `paused:review` | Duyệt Ảnh + Lời rồi bấm Xuất MP4 |
-| Drama chỉ zoom/pan ảnh | Đọc `render/motion.json`, kiểm tra provider I2V và phiên Hub/API key |
-| Tạo ảnh thất bại | Xem lỗi job và `/providers`; kiểm tra key, mạng, quota và ảnh tham chiếu |
-| Tạo job trả `402` | Kiểm tra credit và thời hạn gói trong Tài khoản |
-| Có metadata nhưng máy khác không mở MP4 | D1 đồng bộ metadata; MP4 nằm trên ổ đĩa máy render |
+| Database connection fails | Set `DATABASE_URL` explicitly; SQLite is not assumed when unset |
+| Studio waits for API / `502` | Open `http://127.0.0.1:8765/health`, verify `run.py` and Vite proxy port |
+| Job pauses at `paused:review` | Review stills and voiceover in `/watch/{id}`, then click **Export MP4** |
+| Drama only uses Ken Burns | Inspect `render/motion.json` and I2V provider credentials / Hub sign-in |
+| Still generation fails | Check job error, `GET /providers`, API keys, quota, and reference images |
+| `POST /jobs` returns `402` | Check remaining credits and plan expiry on the **Account** page |
+| `POST /jobs` returns `403` on web | Public web runs in Portal Mode (`WEB_PORTAL_ONLY=1`); render from the Desktop Tool |
+| Metadata visible but MP4 missing on another PC | Cloudflare D1 syncs metadata; MP4 files stay on the local rendering machine |
 
-<a id="tai-lieu"></a>
+<a id="docs"></a>
 
-## Cấu trúc repo và tài liệu
+## Repository Map & Documentation
 
-| Đường dẫn | Nội dung |
+| Path | Purpose |
 | --- | --- |
-| [apps/api](apps/api/) | FastAPI, pipeline, providers, auth, billing, support |
-| [apps/web](apps/web/) | React/Vite Studio, portal và landing đa ngôn ngữ |
-| [apps/cloud](apps/cloud/) | Worker REST/JWT và D1 |
-| [apps/desktop](apps/desktop/) | Launcher Windows |
-| [apps/remotion](apps/remotion/) | Preview đọc `timeline.json` |
-| [packages/schema](packages/schema/) | Models và hợp đồng chung |
-| [prompts](prompts/), [samples](samples/) | Prompt hệ thống và đầu vào mẫu |
-| [tests](tests/), [scripts](scripts/) | Kiểm thử, build, deploy và công cụ |
+| [apps/api](apps/api/) | FastAPI backend, video pipeline, providers, auth, billing, support |
+| [apps/web](apps/web/) | React/Vite Studio, Web Portal, and multilingual SEO landing pages |
+| [apps/cloud](apps/cloud/) | Cloudflare Worker REST/JWT bridge and D1 schema |
+| [apps/desktop](apps/desktop/) | Windows Desktop launcher |
+| [apps/remotion](apps/remotion/) | Optional preview player consuming `timeline.json` |
+| [packages/schema](packages/schema/) | Shared Pydantic models and storyboard/timeline contracts |
+| [prompts](prompts/), [samples](samples/) | System prompts and sample story/news/topic fixtures |
+| [tests](tests/), [scripts](scripts/) | Automated tests, Windows packager, and deployment helpers |
 
-- [Hợp đồng sản phẩm](docs/REQUIREMENTS.md) · [Nghiên cứu](docs/RESEARCH.md) · [Lộ trình](docs/ROADMAP.md)
-- [Tài khoản và xác thực](docs/AUTH.md) · [Credit và thanh toán](docs/BILLING.md)
-- [Bàn giao, Cloudflare và Desktop](docs/HANDOVER.md) · [Tài liệu học theo chương](docs/course/LO-TRINH.md)
-- [Quy ước coding agents](AGENTS.md) · [English README](README_EN.md)
+- [Product Requirements](docs/REQUIREMENTS.md) · [Research](docs/RESEARCH.md) · [Roadmap](docs/ROADMAP.md)
+- [Authentication](docs/AUTH.md) · [Billing & Credits](docs/BILLING.md) · [Handover & Cloud Setup](docs/HANDOVER.md)
+- [Agent Guidelines](AGENTS.md) · [Vietnamese README](README_VI.md)
 
-## Giấy phép
+## License
 
-Điều khoản đánh giá cá nhân, triển khai thương mại, white-label và liên hệ nằm trong [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).
+Personal evaluation, commercial deployment, white-label terms, and contact details are specified in [COMMERCIAL-LICENSE.md](COMMERCIAL-LICENSE.md).

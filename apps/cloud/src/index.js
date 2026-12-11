@@ -4,7 +4,20 @@ const CORS_HEADERS = {
   "access-control-allow-origin": "*",
   "access-control-allow-methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
   "access-control-allow-headers": "authorization,content-type,x-omaishort-key",
+  "x-content-type-options": "nosniff",
+  "x-frame-options": "DENY",
 };
+
+function safeEqual(a, b) {
+  if (typeof a !== "string" || typeof b !== "string") return false;
+  const enc = new TextEncoder();
+  const ab = enc.encode(a);
+  const bb = enc.encode(b);
+  if (ab.length !== bb.length) return false;
+  let diff = 0;
+  for (let i = 0; i < ab.length; i += 1) diff |= ab[i] ^ bb[i];
+  return diff === 0;
+}
 
 function withCors(response) {
   const headers = new Headers(response.headers);
@@ -26,7 +39,7 @@ export default {
     if (request.method === "GET" && pathname === "/health") {
       return Response.json({ ok: true, service: "omaishort-db", v1: true });
     }
-    if (!env.APP_KEY || request.headers.get("x-omaishort-key") !== env.APP_KEY) {
+    if (!env.APP_KEY || !safeEqual(request.headers.get("x-omaishort-key") || "", String(env.APP_KEY))) {
       return Response.json({ ok: false, error: "unauthorized" }, { status: 401 });
     }
     if (request.method === "POST" && pathname === "/batch") {

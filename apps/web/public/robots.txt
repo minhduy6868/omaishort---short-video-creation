@@ -16,5 +16,14 @@ Disallow: /admin
 Disallow: /account
 Disallow: /auth/
 Disallow: /jobs
+Disallow: /work
+Disallow: /watch/
+Disallow: /login
+Disallow: /register
+Disallow: /download
+Disallow: /support
+Disallow: /drama
+Disallow: /news
+Disallow: /knowledge
 
 Sitemap: https://omaishort.ourvibe.tech/sitemap.xml

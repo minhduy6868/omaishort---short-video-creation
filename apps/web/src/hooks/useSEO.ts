@@ -58,6 +58,9 @@ export function useSEO({
     setMeta('og:url', canonical);
     setMeta('og:type', 'website');
     setMeta('og:image', ogImage);
+    setMeta('og:image:width', '1200');
+    setMeta('og:image:height', '630');
+    setMeta('og:image:alt', title);
     setMeta('twitter:card', 'summary_large_image');
     setMeta('twitter:title', title);
     setMeta('twitter:description', description);
@@ -127,7 +130,7 @@ function setJsonLd(payload: Record<string, unknown>) {
 }
 
 function setMeta(nameOrProperty: string, content: string) {
-  const isOg = nameOrProperty.startsWith('og:') || nameOrProperty.startsWith('twitter:');
+  const isOg = nameOrProperty.startsWith('og:');
   const attr = isOg ? 'property' : 'name';
   let el = document.querySelector(`meta[${attr}="${nameOrProperty}"]`) as HTMLMetaElement | null;
   if (!el) {

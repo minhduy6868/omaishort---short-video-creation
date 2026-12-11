@@ -105,3 +105,16 @@ def test_web_portal_only_blocks_job_creation_but_allows_stats_and_billing(tmp_pa
         assert created.status_code == 403
         assert "Desktop Tool" in created.json()["detail"]
 
+        # Security headers & SEO endpoints
+        assert h.headers.get("x-content-type-options") == "nosniff"
+        assert h.headers.get("x-frame-options") == "DENY"
+        assert h.headers.get("referrer-policy") == "strict-origin-when-cross-origin"
+        rob = client.get("/robots.txt")
+        assert rob.status_code == 200
+        assert "Disallow: /login" in rob.text
+        assert "Sitemap: https://omaishort.ourvibe.tech/sitemap.xml" in rob.text
+        sm = client.get("/sitemap.xml")
+        assert sm.status_code == 200
+        assert 'hreflang="x-default"' in sm.text
+        assert "https://omaishort.ourvibe.tech/en/privacy" in sm.text
+

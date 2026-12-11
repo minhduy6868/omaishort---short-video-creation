@@ -95,6 +95,18 @@ async def _credits_exhausted_handler(_request: Request, exc: CreditsExhausted) -
 app.add_middleware(
     PortalPolicyMiddleware,
 )
+
+
+@app.middleware("http")
+async def security_headers_middleware(request: Request, call_next):
+    response = await call_next(request)
+    response.headers.setdefault("X-Content-Type-Options", "nosniff")
+    response.headers.setdefault("X-Frame-Options", "DENY")
+    response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+    return response
+
+
 app.add_middleware(
     CORSMiddleware,
     allow_origins=config.cors_origins_list(),
@@ -146,7 +158,16 @@ def robots_txt() -> Response:
         "Disallow: /admin\n"
         "Disallow: /account\n"
         "Disallow: /auth/\n"
-        "Disallow: /jobs\n\n"
+        "Disallow: /jobs\n"
+        "Disallow: /work\n"
+        "Disallow: /watch/\n"
+        "Disallow: /login\n"
+        "Disallow: /register\n"
+        "Disallow: /download\n"
+        "Disallow: /support\n"
+        "Disallow: /drama\n"
+        "Disallow: /news\n"
+        "Disallow: /knowledge\n\n"
         "Sitemap: https://omaishort.ourvibe.tech/sitemap.xml\n"
     )
     return Response(content=body, media_type="text/plain; charset=utf-8")
@@ -154,25 +175,21 @@ def robots_txt() -> Response:
 
 @app.get("/sitemap.xml")
 def sitemap_xml() -> Response:
-    urls = (
-        "https://omaishort.ourvibe.tech/vi",
-        "https://omaishort.ourvibe.tech/en",
-        "https://omaishort.ourvibe.tech/ja",
-        "https://omaishort.ourvibe.tech/vi/privacy",
-        "https://omaishort.ourvibe.tech/en/privacy",
-        "https://omaishort.ourvibe.tech/ja/privacy",
-        "https://omaishort.ourvibe.tech/vi/terms",
-        "https://omaishort.ourvibe.tech/en/terms",
-        "https://omaishort.ourvibe.tech/ja/terms",
-        "https://omaishort.ourvibe.tech/vi/cookies",
-        "https://omaishort.ourvibe.tech/en/cookies",
-        "https://omaishort.ourvibe.tech/ja/cookies",
-    )
-    items = "".join(f"<url><loc>{u}</loc></url>" for u in urls)
+    base = "https://omaishort.ourvibe.tech"
+    groups = ("", "/privacy", "/terms", "/cookies")
+    entries: list[str] = []
+    for suffix in groups:
+        links = "".join(
+            f'<xhtml:link rel="alternate" hreflang="{lng}" href="{base}/{lng}{suffix}" />'
+            for lng in ("vi", "en", "ja")
+        ) + f'<xhtml:link rel="alternate" hreflang="x-default" href="{base}/en{suffix}" />'
+        for lng in ("vi", "en", "ja"):
+            entries.append(f"<url><loc>{base}/{lng}{suffix}</loc>{links}</url>")
     xml = (
         '<?xml version="1.0" encoding="UTF-8"?>'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'
-        f"{items}</urlset>"
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" '
+        'xmlns:xhtml="http://www.w3.org/1999/xhtml">'
+        f"{''.join(entries)}</urlset>"
     )
     return Response(content=xml, media_type="application/xml; charset=utf-8")
 

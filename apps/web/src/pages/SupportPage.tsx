@@ -161,7 +161,7 @@ export function SupportPage() {
           {contact.support_zalo_url ? (
             <>
               {" · "}
-              <a href={contact.support_zalo_url} target="_blank" rel="noreferrer">
+              <a href={contact.support_zalo_url} target="_blank" rel="noopener noreferrer">
                 Zalo
               </a>
             </>

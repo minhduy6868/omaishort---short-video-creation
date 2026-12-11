@@ -11,7 +11,7 @@ from omaishort.auth import can_read_job
 from omaishort import config
 
 _BLOCK_NAMES = {"omaishort.db", ".auth_secret"}
-_BLOCK_PREFIXES = ("chatgpt-web",)
+_BLOCK_PREFIXES = ("chatgpt-web", "muse-web", "grok-web")
 
 
 def resolve_public_file(rel: str, user: dict) -> Path:
